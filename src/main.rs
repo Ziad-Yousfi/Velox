@@ -9,6 +9,7 @@ mod scan;
 mod theme;
 mod tracker;
 mod ui;
+mod update;
 
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};

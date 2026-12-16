@@ -14,16 +14,21 @@ impl VeloxApp {
         let mut ai_key = self.ai_key.clone();
         let mut ai_model = self.ai_model.clone();
         let mut ai_url = self.ai_url.clone();
+        let mut do_check_update = false;
+        let update_status = self.update_status.clone();
+        let update_error = self.update_error;
+        let update_url = self.update_url.clone();
+        let update_pending = self.update_pending;
 
         let window_closed = modal_shell(
             ctx,
             "settings-dialog",
             "PARAMÈTRES",
             None,
-            Vec2::new(620.0, 600.0),
+            Vec2::new(620.0, 644.0),
             &th,
             |ui| {
-                ui.spacing_mut().item_spacing.y = 8.0;
+                ui.spacing_mut().item_spacing.y = 6.0;
                 section_title(ui, "Thème de l'interface", &th);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 12.0;
@@ -140,11 +145,38 @@ impl VeloxApp {
                 });
 
                 ui.add_space(4.0);
-                ui.label(
-                    egui::RichText::new("Velox 2.0 — Rust + egui — léger, rapide, sans publicité.")
+                // Update row: version label + check button + status.
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "Velox {} — Rust + egui — léger, rapide, sans publicité.",
+                            crate::update::CURRENT_VERSION
+                        ))
                         .font(f_reg(13.5))
                         .color(th.text_dim),
-                );
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let label = if update_pending { "Vérification…" } else { "Vérifier les mises à jour" };
+                        if button(ui, 190.0, 30.0, label, Btn::Outline, &th).clicked() && !update_pending {
+                            do_check_update = true;
+                        }
+                        if update_url.is_some() {
+                            if button(ui, 96.0, 30.0, "Ouvrir", Btn::Primary, &th).clicked() {
+                                if let Some(u) = &update_url {
+                                    crate::ai::open_url(u);
+                                }
+                            }
+                        }
+                    });
+                });
+                if !update_status.is_empty() {
+                    let col = if update_error { th.danger } else if update_url.is_some() { th.accent } else { th.text_dim };
+                    ui.label(
+                        egui::RichText::new(&update_status)
+                            .font(if update_url.is_some() { f_semi(13.5) } else { f_reg(13.0) })
+                            .color(col),
+                    );
+                }
 
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
@@ -171,6 +203,9 @@ impl VeloxApp {
             self.save_settings();
         }
         self.set_theme(ctx, pending_theme);
+        if do_check_update {
+            self.check_for_update(ctx);
+        }
         if window_closed || clear_close {
             self.settings_open = false;
         }

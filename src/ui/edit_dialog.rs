@@ -13,7 +13,8 @@ impl VeloxApp {
         // Delete confirmation
         if dlg.confirm_delete {
             let mut confirm = false;
-            let _ = modal_shell(
+            let mut cancel = false;
+            let closed = modal_shell(
                 ctx,
                 "edit-confirm",
                 "SUPPRIMER LE JEU ?",
@@ -33,7 +34,7 @@ impl VeloxApp {
                     ui.add_space(16.0);
                     ui.horizontal(|ui| {
                         if button(ui, 100.0, 34.0, "Annuler", Btn::Outline, &th).clicked() {
-                            // handled after the modal closes
+                            cancel = true;
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if button(ui, 130.0, 34.0, "Supprimer", Btn::DangerSolid, &th).clicked() {
@@ -44,7 +45,11 @@ impl VeloxApp {
                 },
             );
             if confirm {
-                let _ = self.db.delete_game(dlg.game_id);
+                if let Err(e) = self.db.delete_game(dlg.game_id) {
+                    self.toast(format!("Erreur suppression : {e}"), true);
+                    self.edit_dialog = Some(dlg);
+                    return;
+                }
                 if let Some(c) = &dlg.cover_path {
                     if c.contains("game_icons") {
                         let _ = std::fs::remove_file(c);
@@ -55,7 +60,10 @@ impl VeloxApp {
                 self.toast("Jeu supprimé de la bibliothèque.".to_string(), false);
                 return;
             }
-            dlg.confirm_delete = false;
+            if closed || cancel {
+                dlg.confirm_delete = false;
+            }
+            // Keep the confirmation open until the user answers.
             self.edit_dialog = Some(dlg);
             return;
         }

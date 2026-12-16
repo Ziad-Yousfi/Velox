@@ -329,3 +329,124 @@ pub fn http_post_json(url: &str, api_key: &str, body: &str) -> Result<String, St
 pub fn http_post_json(_url: &str, _api_key: &str, _body: &str) -> Result<String, String> {
     Err("L'appel à l'IA n'est disponible que sous Windows.".to_string())
 }
+
+/// Minimal HTTPS/HTTP GET using the Windows WinHTTP library. Returns (status, body).
+#[cfg(windows)]
+pub fn http_get(url: &str, headers: &str) -> Result<(u32, String), String> {
+    let (host, port, path, secure) = parse_url(url)?;
+    unsafe {
+        let session = WinHttpOpen(
+            to_wide("Velox").as_ptr(),
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+            std::ptr::null(),
+            std::ptr::null(),
+            0,
+        );
+        if session.is_null() {
+            return Err("Impossible d'initialiser WinHTTP.".to_string());
+        }
+        WinHttpSetTimeouts(session, 10000, 10000, 15000, 20000);
+
+        let connect = WinHttpConnect(session, to_wide(&host).as_ptr(), port, 0);
+        if connect.is_null() {
+            WinHttpCloseHandle(session);
+            return Err(format!("Connexion impossible au serveur « {} ».", host));
+        }
+
+        let verb = to_wide("GET");
+        let obj = to_wide(&path);
+        let flags: u32 = if secure { WINHTTP_FLAG_SECURE } else { 0 };
+        let request = WinHttpOpenRequest(
+            connect,
+            verb.as_ptr(),
+            obj.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+            flags,
+        );
+        if request.is_null() {
+            WinHttpCloseHandle(connect);
+            WinHttpCloseHandle(session);
+            return Err("Impossible de créer la requête HTTP.".to_string());
+        }
+
+        let hdr = to_wide(headers);
+        if WinHttpSendRequest(request, hdr.as_ptr(), u32::MAX, std::ptr::null(), 0, 0, 0) == 0 {
+            WinHttpCloseHandle(request);
+            WinHttpCloseHandle(connect);
+            WinHttpCloseHandle(session);
+            return Err("Échec de l'envoi de la requête. Vérifiez la connexion Internet.".to_string());
+        }
+        if WinHttpReceiveResponse(request, std::ptr::null_mut()) == 0 {
+            WinHttpCloseHandle(request);
+            WinHttpCloseHandle(connect);
+            WinHttpCloseHandle(session);
+            return Err("Aucune réponse du serveur (délai dépassé ou serveur injoignable).".to_string());
+        }
+
+        let mut status: u32 = 0;
+        let mut size: u32 = 4;
+        WinHttpQueryHeaders(
+            request,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            std::ptr::null(),
+            &mut status as *mut u32 as *mut core::ffi::c_void,
+            &mut size,
+            std::ptr::null_mut(),
+        );
+
+        let mut text: Vec<u8> = Vec::new();
+        let mut buf = [0u8; 8192];
+        loop {
+            let mut read: u32 = 0;
+            let ok = WinHttpReadData(
+                request,
+                buf.as_mut_ptr() as *mut core::ffi::c_void,
+                buf.len() as u32,
+                &mut read,
+            );
+            if ok == 0 || read == 0 {
+                break;
+            }
+            text.extend_from_slice(&buf[..read as usize]);
+            if text.len() > 1_000_000 {
+                break;
+            }
+        }
+        WinHttpCloseHandle(request);
+        WinHttpCloseHandle(connect);
+        WinHttpCloseHandle(session);
+        Ok((status, String::from_utf8_lossy(&text).to_string()))
+    }
+}
+
+#[cfg(not(windows))]
+pub fn http_get(_url: &str, _headers: &str) -> Result<(u32, String), String> {
+    Err("Requête réseau indisponible sur cette plateforme.".to_string())
+}
+
+/// Opens a URL in the default browser.
+pub fn open_url(url: &str) -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let op = to_wide("open");
+        let file = to_wide(url);
+        let res = ShellExecuteW(
+            std::ptr::null_mut(),
+            op.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        );
+        res as usize > 32
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = url;
+        false
+    }
+}

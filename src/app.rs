@@ -196,6 +196,12 @@ pub struct VeloxApp {
     pub settings_open: bool,
     pub toast_state: Option<Toast>,
     pub pending_resize: Option<Vec2>,
+    pub centered: bool,
+    pub update_rx: Option<std::sync::mpsc::Receiver<Result<crate::update::UpdateInfo, String>>>,
+    pub update_pending: bool,
+    pub update_status: String,
+    pub update_error: bool,
+    pub update_url: Option<String>,
 }
 
 fn resolve_db_path() -> PathBuf {
@@ -321,6 +327,12 @@ impl VeloxApp {
             settings_open: false,
             toast_state: None,
             pending_resize: None,
+            centered: false,
+            update_rx: None,
+            update_pending: false,
+            update_status: String::new(),
+            update_error: false,
+            update_url: None,
         };
         app
     }
@@ -383,10 +395,112 @@ impl VeloxApp {
         ctx.send_viewport_cmd(ViewportCommand::Close);
     }
 
+    pub fn check_for_update(&mut self, ctx: &Context) {
+        if self.update_pending {
+            return;
+        }
+        self.update_pending = true;
+        self.update_error = false;
+        self.update_url = None;
+        self.update_status = "Vérification en cours…".to_string();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::update::check_latest());
+        });
+        self.update_rx = Some(rx);
+        ctx.request_repaint();
+    }
+
+    fn poll_update(&mut self, ctx: &Context) {
+        let Some(rx) = &self.update_rx else { return };
+        match rx.try_recv() {
+            Ok(Ok(info)) => {
+                self.update_rx = None;
+                self.update_pending = false;
+                if info.newer {
+                    self.update_status = format!("Nouvelle version disponible : {} (vous avez la {}).", info.latest, info.current);
+                    self.update_url = Some(info.url);
+                } else {
+                    self.update_status = format!("Velox est à jour (version {}).", info.current);
+                }
+            }
+            Ok(Err(e)) => {
+                self.update_rx = None;
+                self.update_pending = false;
+                self.update_status = format!("Vérification impossible : {}", e);
+                self.update_error = true;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(Duration::from_millis(150));
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.update_rx = None;
+                self.update_pending = false;
+            }
+        }
+    }
+
+    fn center_window(&mut self) {
+        #[cfg(windows)]
+        unsafe {
+            use windows_sys::Win32::Graphics::Gdi::{
+                GetMonitorInfoW, MonitorFromWindow, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+            };
+            use windows_sys::Win32::UI::WindowsAndMessaging::{
+                FindWindowW, GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+            };
+            let title: Vec<u16> = "Velox Gaming Launcher\0".encode_utf16().collect();
+            let hwnd = FindWindowW(std::ptr::null(), title.as_ptr());
+            if hwnd.is_null() {
+                return;
+            }
+            let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if mon.is_null() {
+                return;
+            }
+            let mut mi: MONITORINFO = std::mem::zeroed();
+            mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+            if GetMonitorInfoW(mon, &mut mi) == 0 {
+                return;
+            }
+            let mut rect: windows_sys::Win32::Foundation::RECT = std::mem::zeroed();
+            if GetWindowRect(hwnd, &mut rect) == 0 {
+                return;
+            }
+            let w = rect.right - rect.left;
+            let h = rect.bottom - rect.top;
+            let work = mi.rcWork;
+            let x = work.left + (work.right - work.left - w) / 2;
+            let y = work.top + (work.bottom - work.top - h) / 2;
+            SetWindowPos(hwnd, std::ptr::null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+
     pub fn restore_window(&mut self, ctx: &Context) {
+        // On Windows, drive the window directly: this works for a window hidden in the
+        // tray, reduced to the taskbar, or behind another window.
+        #[cfg(windows)]
+        unsafe {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{
+                BringWindowToTop, FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE,
+                SW_SHOW,
+            };
+            let title: Vec<u16> = "Velox Gaming Launcher\0".encode_utf16().collect();
+            let hwnd = FindWindowW(std::ptr::null(), title.as_ptr());
+            if !hwnd.is_null() {
+                if IsIconic(hwnd) != 0 {
+                    ShowWindow(hwnd, SW_RESTORE);
+                }
+                ShowWindow(hwnd, SW_SHOW);
+                BringWindowToTop(hwnd);
+                SetForegroundWindow(hwnd);
+            }
+        }
+        // Fallback / other platforms: egui viewport commands.
         ctx.send_viewport_cmd(ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
         ctx.send_viewport_cmd(ViewportCommand::Focus);
+        ctx.request_repaint();
         self.refresh_games();
     }
 
@@ -451,6 +565,8 @@ impl VeloxApp {
                 self.active_sessions.insert(game_id, session_id);
                 self.running.insert(game_id);
                 self.toast(format!("Lancement de {}…", game.name), false);
+                // Step aside for the game: reduce Velox to the taskbar.
+                ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
             }
             Err(e) => {
                 let _ = self.db.end_session(session_id);
@@ -565,10 +681,15 @@ impl eframe::App for VeloxApp {
     }
 
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        if !self.centered {
+            self.center_window();
+            self.centered = true;
+        }
         if self.show_flag.swap(false, Ordering::SeqCst) {
             self.restore_window(ctx);
         }
         self.poll_tray(ctx);
+        self.poll_update(ctx);
         self.poll_tracker();
 
         if self.last_refresh.elapsed() > Duration::from_secs(10) {
