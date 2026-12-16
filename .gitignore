@@ -1,3 +1,9 @@
+# Rust
+/target/
+
+# Velox settings (may contain the AI API key)
+velox.cfg
+
 # Python
 __pycache__/
 *.py[cod]
@@ -21,6 +27,7 @@ wheels/
 *.egg
 MANIFEST
 *.exe
+!assets/velox.ico
 
 # Virtual environments
 venv/

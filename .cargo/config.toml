@@ -1,0 +1,8 @@
+[target.x86_64-pc-windows-gnu]
+linker = "C:/Users/yousf/AppData/Local/Temp/velox-tc/mingw64/bin/gcc.exe"
+
+[env]
+CC_x86_64_pc_windows_gnu = "C:/Users/yousf/AppData/Local/Temp/velox-tc/mingw64/bin/gcc.exe"
+AR_x86_64_pc_windows_gnu = "C:/Users/yousf/AppData/Local/Temp/velox-tc/mingw64/bin/ar.exe"
+DLLTOOL_x86_64_pc_windows_gnu = "C:/Users/yousf/AppData/Local/Temp/velox-tc/mingw64/bin/dlltool.exe"
+DLLTOOL = "C:/Users/yousf/AppData/Local/Temp/velox-tc/mingw64/bin/dlltool.exe"

@@ -1,0 +1,33 @@
+[package]
+name = "velox"
+version = "2.0.0"
+edition = "2021"
+description = "Velox Gaming Launcher - lightweight game playtime tracker and launcher"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts"] }
+egui = "0.31"
+rusqlite = { version = "0.32", features = ["bundled"] }
+chrono = "0.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp"] }
+rfd = "0.15"
+tray-icon = "0.19"
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Registry",
+    "Win32_Networking_WinHttp",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

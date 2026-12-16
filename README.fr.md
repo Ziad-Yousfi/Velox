@@ -1,220 +1,158 @@
 <div align="center">
-  <p align="center">
-    <a href="README.md"><img src="https://img.shields.io/badge/Language-English-lightgrey?style=for-the-badge&logo=google-translate&logoColor=white" alt="English" /></a>
-    <a href="README.fr.md"><img src="https://img.shields.io/badge/Langue-Français-00D4FF?style=for-the-badge&logo=google-translate&logoColor=white" alt="Français" /></a>
-  </p>
-  <p align="center">
-    <b><a href="README.md">🇬🇧 Switch to English</a></b> &nbsp;•&nbsp; <b>🇫🇷 Version Française</b>
+  <p>
+    <a href="README.md">English</a> &nbsp;•&nbsp; <a href="README.fr.md"><b>Français</b></a>
   </p>
 
-  <img src="gaming-launcher/icon/velox_icon.jpg" alt="Velox Gaming Launcher Logo" width="190" style="border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);" />
-  <h1>⚡ VELOX GAMING LAUNCHER</h1>
-  <p><strong>Lanceur de jeux ultra-léger, performant et élégant pour Windows avec suivi automatique du temps de jeu et statistiques avancées.</strong></p>
+  <img src="assets/velox_icon.png" alt="Velox" width="180" />
+
+  <h1>VELOX</h1>
+  <p><strong>Une bibliothèque de jeux, un lanceur et un compteur de temps de jeu légers pour Windows, en Rust, avec une interface inspirée de l'époque romaine.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-1.0.0-00D4FF?style=for-the-badge" alt="Version" />
-    <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
-    <img src="https://img.shields.io/badge/GUI-PyQt6-41CD52?style=for-the-badge&logo=qt&logoColor=white" alt="PyQt6" />
-    <img src="https://img.shields.io/badge/Database-SQLite_WAL-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
-    <img src="https://img.shields.io/badge/RAM-~45MB_Idle-yellow?style=for-the-badge" alt="RAM" />
-    <img src="https://img.shields.io/badge/Author-Ziad--Yousfi-7B2FFF?style=for-the-badge" alt="Auteur" />
-    <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License" />
-  </p>
-
-  <p>
-    <a href="https://github.com/Ziad-Yousfi/Velox/releases/download/v1.0.0/Velox.exe">
-      <img src="https://img.shields.io/badge/⚡_Télécharger_Velox.exe-v1.0.0-00D4FF?style=for-the-badge&logo=windows&logoColor=white" alt="Télécharger Velox.exe" />
-    </a>
-    <a href="https://github.com/Ziad-Yousfi/Velox/releases">
-      <img src="https://img.shields.io/badge/📦_GitHub-Releases-7B2FFF?style=for-the-badge&logo=github&logoColor=white" alt="Releases" />
-    </a>
+    <img src="https://img.shields.io/badge/Version-2.0.0-A12B1E?style=for-the-badge" alt="Version 2.0.0" />
+    <img src="https://img.shields.io/badge/Rust-2021-B08D4F?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" />
+    <img src="https://img.shields.io/badge/GUI-egui%200.31-1C1915?style=for-the-badge" alt="egui" />
+    <img src="https://img.shields.io/badge/Base-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite" />
+    <img src="https://img.shields.io/badge/Plateforme-Windows-1C1915?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
+    <img src="https://img.shields.io/badge/Licence-MIT-3F7A46?style=for-the-badge" alt="MIT" />
   </p>
 </div>
 
 ---
 
-## 📖 À Propos de Velox
+## Présentation
 
-**Velox** (*« véloce, rapide, agile »* en latin) est un lanceur de jeux vidéo indépendant conçu pour offrir une alternative réactive, moderne et économe en ressources face aux clients de jeux lourds et énergivores.
+**Velox** (*« rapide »* en latin) est la réécriture complète de l'ancien lanceur Python/PyQt6 en Rust. Il garde tous vos jeux au même endroit, les lance, mesure le temps passé sur chacun et affiche des statistiques claires.
 
-Inspiré par **Mercure (Mercurius)** — dieu romain de la vitesse coiffé de son casque ailé et revisité sous un prisme cyberpunk —, Velox fusionne l'art néo-classique et la vélocité technologique.
+L'interface reprend le thème romain : fond en marbre blanc, contours à l'encre noire, rouge pompéien et or antique, polices Marcellus et EB Garamond, et illustrations d'un buste en marbre et d'une colonne ionique. L'icône de Velox est un buste romain cybernétique avec des fissures d'or (kintsugi) et un casque ailé antique.
 
----
-
-## ✨ Fonctionnalités Clés
-
-### 🎮 Gestion de la Bibliothèque
-* **Grille responsive et dynamique** : Présentation claire de vos jeux avec pochettes personnalisées, titres éditables et raccourcis d'action rapide.
-* **Ajout flexible de jeux** :
-  * Détection et scan automatique d'exécutables dans un dossier cible.
-  * Ajout manuel avec sélection de l'exécutable (`.exe`) et association d'une jaquette dédiée.
-* **Gestion complète (CRUD)** : Modification du nom, mise à jour de l'image de couverture ou suppression d'un jeu via le bouton paramètres de chaque carte.
-
-### ⏱️ Suivi Automatique du Temps de Jeu
-* **Détection automatique en arrière-plan** : Dès que vous lancez un jeu depuis Velox, le processus est tracé sans aucune latence via son PID.
-* **Enregistrement de sessions précises** : Horodatage précis (date, heure de début, heure de fin, durée en secondes) consigné dans la base SQLite locale.
-* **Zéro blocage d'interface** : Le moteur de surveillance tourne dans un thread dédié ultra-léger avec un intervalle de polling intelligent de 5 secondes.
-
-### 📊 Analyses & Statistiques Détaillées
-Velox intègre deux niveaux de statistiques complètes :
-
-#### 1. Statistiques Individuelles par Jeu
-* **Graphique 30 jours** : Barres interactives avec dégradé visuel illustrant le temps joué quotidiennement.
-* **Calendrier Heatmap** :
-  * Visualisation mensuelle par niveau d'intensité (5 nuances de couleurs).
-  * Affichage direct et lisible du temps passé (ex: `1h 45m` ou `35m`) au cœur de chaque case journalière.
-  * Navigation fluide mois par mois et détail précis des sessions.
-
-#### 2. Statistiques Globales de la Bibliothèque
-* **Repère Orthogonal à 2 Axes (X = Jeux / Y = Heures)** : Comparateur graphique direct du temps cumulé entre tous vos jeux avec échelle adaptative et infobulles au survol.
-* **Vue Combinée & KPIs Clés** :
-  * ⏱️ *Temps cumulé total* de toute la bibliothèque.
-  * 🎮 *Nombre total de jeux* enregistrés.
-  * 🎯 *Sessions jouées*.
-  * ⏳ *Durée moyenne* par partie.
-  * 🏆 *Jeu favori* et son pourcentage d'occupation.
-  * 📈 *Activité globale quotidienne sur 30 jours*.
-  * 📊 *Tableau de répartition complète* par jeu avec jauges de progression.
-
-### 🎨 Moteur Multi-Thèmes Dynamique
-* Sélecteur de thèmes accessible dans les paramètres :
-  * **Velox Cyberpunk** (Sombre électrique néon cyan & violet).
-  * **Solarized Light** (Palette claire haut contraste `#FDF6E3`, lisibilité maximale, survol jaune foncé doré `#D4A017` sur les cartes).
-  * **Obsidian Dark** & variantes.
-* Respect immédiat du thème actif sur l'ensemble des fenêtres, dialogues, cartes et graphiques.
-
-### 🛡️ Gestion Intelligente du Systray & Fermeture Sécurisée
-Velox distingue la mise en retrait et l'extinction complète :
-* **Bouton Fermer (✕) ou Alt+F4** : Ferme la fenêtre graphique (`hide()`). L'application reste active dans la barre des tâches / zone de notification Windows (systray) avec son icône transparente de Mercure. Le tracking du temps de jeu continue sans interruption. Un simple clic sur l'icône restaure instantanément la fenêtre.
-* **Bouton Éteindre (⏻)** : Situé dans la barre de titre et dans le menu contextuel du systray, il assure un arrêt propre et sécurisé de tous les threads, de la base de données et du processus en tâche de fond.
+Toute l'application tient dans un seul exécutable (`Velox.exe`). Les images, les polices et l'icône sont intégrées dans le fichier.
 
 ---
 
-## 🛠️ Architecture & Choix Technologiques
+## Fonctionnalités
 
-| Composant | Technologie | Rationale & Bénéfices |
-|-----------|------------|-----------------------|
-| **Framework Graphique** | **PyQt6 (Qt 6 C++)** | Rendu natif GPU, composants fluides, consommation RAM ~10x inférieure à Electron (~45 Mo vs ~250 Mo). |
-| **Base de Données** | **SQLite 3 (Mode WAL)** | Sans configuration serveur, requêtes en cache mémoire, concurrence de lecture/écriture instantanée. |
-| **Moteur de Graphiques** | **Custom QPainter 2D** | Zéro dépendance lourde externe (pas de matplotlib lourd), graphiques vectoriels anti-aliasés ultra-rapides. |
-| **Tracking Processus** | **Threading + Win32 PID** | Surveillance non-bloquante avec cycle de veille 5s : impact CPU inférieur à 0.1%. |
-| **Identité Windows** | **Win32 AppUserModelID** | Intégration native dans la barre des tâches Windows 10/11 sans icône Python générique. |
+### Bibliothèque de jeux
+- Grille de cartes qui s'adapte à la taille de la fenêtre.
+- Chaque carte affiche le nom du jeu, sa jaquette (ou un emblème romain), le temps de jeu total, la date de la dernière partie et trois boutons : **JOUER**, statistiques et modifier/paramètres.
+- Si un jeu n'a pas de jaquette, Velox lui attribue au hasard l'un des **30 emblèmes romains** (colonne, couronne, torche, masque, casque, temple, épée, lyre, etc.).
+- Quand l'icône d'un jeu est absente, l'emblème affiche les initiales du jeu.
+
+### Ajouter des jeux
+- **Scanner des dossiers** : choisissez un ou plusieurs dossiers. Velox les analyse, cherche les exécutables de jeux et propose le meilleur `.exe` pour chaque jeu.
+- **Manuel (.exe)** : choisissez le fichier du jeu à la main, puis indiquez le nom, la jaquette et l'emblème.
+- **IA (clé API)** : choisissez le dossier d'un jeu. Velox envoie la liste des exécutables à une IA (service compatible OpenAI) et elle choisit le vrai lanceur. La clé API, le modèle et l'URL de l'API se règlent dans **Paramètres** et sont enregistrés dans `velox.cfg`. Aucune clé n'est fournie avec Velox.
+
+### Modifier et supprimer
+- Renommer un jeu, changer son exécutable, sa jaquette ou son emblème (grille de 10 × 3 icônes et bouton **Aléatoire**).
+- Supprimer un jeu après confirmation.
+
+### Lancement et suivi du temps de jeu
+- **JOUER** lance le jeu et enregistre une session.
+- Velox suit le processus du jeu et ses processus enfants. La session se termine quand le jeu est vraiment fermé.
+- Données enregistrées : date et heure de début, heure de fin, durée en secondes, dans une base SQLite locale.
+- Les jeux qui demandent les droits administrateur sont lancés via Windows (UAC).
+- Les raccourcis (`.lnk`, `.bat`, `.cmd`) sont acceptés.
+
+### Statistiques par jeu
+- Bandeau de résumé : temps total, nombre de sessions, durée moyenne, total du mois en cours.
+- **Playtime quotidien** : graphique en barres des 30 derniers jours, avec le détail au survol.
+- **Calendrier** : carte de chaleur mensuelle à 5 niveaux d'intensité, temps de jeu affiché dans chaque jour actif, navigation de mois en mois et liste des sessions d'un jour sélectionné.
+
+### Statistiques globales
+- **Comparatif par jeu** : graphique à 2 axes du temps de jeu (heures) par jeu, avec détail au survol et part du temps total.
+- **Statistiques combinées** : chiffres clés (temps cumulé, nombre de jeux, sessions, moyenne, jeu favori), courbe d'activité combinée sur 30 jours et répartition du temps par jeu.
+
+### Interface et thèmes
+- Trois thèmes, modifiables dans les paramètres :
+  - **Marbre Blanc** (par défaut)
+  - **Parchemin**
+  - **Nuit & Or**
+- Fenêtre sans bordure avec barre de titre personnalisée, boutons réduire, agrandir et fermer.
+- Interface en français.
+
+### Zone de notification et instance unique
+- La croix de fermeture peut masquer Velox dans la zone de notification (option dans les paramètres). Un clic gauche sur l'icône rouvre la fenêtre ; le menu propose **Ouvrir Velox** et **Éteindre Velox**.
+- Si vous relancez Velox alors qu'il tourne déjà, la fenêtre existante revient au premier plan ; aucun second processus ne s'ouvre.
+
+### Léger pour la machine
+- Compilé en Rust avec les optimisations de release (`opt-level = "s"`, LTO, strip).
+- Pas de moteur web, pas d'accès réseau, pas de publicité.
 
 ---
 
-## 📁 Structure du Projet
+## Utilisation
+
+1. Lancez `Velox.exe`.
+2. Cliquez sur **+ AJOUTER** pour ajouter des jeux par scan de dossiers ou à la main.
+3. Cliquez sur **JOUER** pour lancer un jeu. Velox compte le temps automatiquement à la fermeture du jeu.
+4. Ouvrez les statistiques depuis une carte pour voir le graphique des 30 jours et le calendrier.
+5. Ouvrez les statistiques globales depuis l'en-tête pour comparer tous les jeux.
+
+### Fichiers créés à côté de `Velox.exe`
+| Fichier | Rôle |
+| --- | --- |
+| `launcher.db` | Base SQLite : jeux et sessions |
+| `velox.cfg` | Réglages : thème choisi, fermeture vers la zone de notification, clé/modèle/URL de l'IA |
+
+Les jaquettes choisies restent où elles sont ; Velox enregistre seulement leur chemin.
+
+---
+
+## Compiler depuis les sources
+
+Prérequis :
+- Rust (stable), cible `x86_64-pc-windows-gnu` (voir `rust-toolchain.toml`).
+- Chaîne d'outils MinGW-w64 (éditeur de liens, `windres` pour l'icône de l'exécutable).
+
+```bash
+cargo build --release
+```
+
+Le binaire est créé dans `target/release/velox.exe`. Copiez-le sous le nom `Velox.exe` à côté de votre base de données.
+
+Remarques :
+- `.cargo/config.toml` et `build.rs` pointent vers la chaîne MinGW utilisée pendant le développement. Modifiez les chemins selon votre installation.
+- `build.rs` intègre `assets/velox.ico` comme icône de l'exécutable Windows. Régénérez le `.ico` à partir de `assets/velox_icon.png` si vous changez d'icône.
+
+---
+
+## Structure du projet
 
 ```
 Velox/
-├── README.md                     # Documentation en anglais (par défaut)
-├── README.fr.md                  # Documentation en français
-├── Velox.exe                     # Exécutable autonome compilé
-├── .gitignore
-└── gaming-launcher/
-    ├── Velox.spec                # Configuration de compilation PyInstaller
-    ├── main.py                   # Point d'entrée, initialisation Qt, polices & icône
-    ├── requirements.txt          # Dépendances Python (PyQt6, Pillow)
-    ├── icon/                     # Identité visuelle officielle
-    │   ├── velox_icon.jpg        # Illustration originale haute définition
-    │   ├── velox_icon_transparent.png# Emblème détouré (fond transparent pur)
-    │   ├── velox.ico             # Icône Windows multi-résolutions (16px à 256px)
-    │   └── velox_transparent.ico # Icône transparente pour le systray
-    ├── assets/
-    │   ├── fonts/                # Polices embarquées (Rajdhani)
-    │   └── icons/                # Déclinaisons d'icônes
-    ├── core/                     # Logique métier & Données
-    │   ├── database.py           # Abstraction SQLite avec pool & cache 5s
-    │   ├── models.py             # Modèles de données (Game, Session)
-    │   ├── theme.py              # Système de thèmes dynamiques & palettes
-    │   └── tracker.py            # Surveillance et suivi de processus
-    └── ui/                       # Interface Utilisateur PyQt6
-        ├── main_window.py        # Fenêtre principale frameless & barre de titre
-        ├── game_card.py          # Carte de jeu individuelle (hover, stats, play)
-        ├── stats_window.py       # Statistiques d'un jeu (graphique 30j + heatmap)
-        ├── global_stats_window.py# Statistiques globales (repère orthogonal + combinées)
-        ├── add_game_dialog.py    # Dialogue d'ajout / détection de jeux
-        └── edit_game_dialog.py   # Dialogue de modification et suppression
+├── Cargo.toml, build.rs, rust-toolchain.toml
+├── src/
+│   ├── main.rs         fenêtre, instance unique, icône de la fenêtre
+│   ├── app.rs          état de l'application, en-tête, lancement et rafraîchissement
+│   ├── db.rs           accès SQLite et migrations
+│   ├── models.rs       types de données et mise en forme
+│   ├── tracker.rs      lancement des jeux, suivi des processus, fin de session
+│   ├── scan.rs         analyse des dossiers et détection des exécutables
+│   ├── covers.rs       cache des images de jaquette
+│   ├── emblems.rs      30 emblèmes romains vectoriels
+│   ├── theme.rs        thèmes romains et polices intégrées
+│   └── ui/             barre de titre, bibliothèque, ajout, édition, statistiques, statistiques globales, paramètres, composants
+└── assets/
+    ├── velox_icon.png, velox.ico, velox.rc
+    ├── fonts/          Marcellus, EB Garamond
+    └── roman/          buste en marbre, colonne ionique
 ```
 
 ---
 
-## 🚀 Installation & Démarrage
+## Technologies
 
-### Option A : Téléchargement Direct (Recommandé - Aucun Python requis)
-1. Rendez-vous sur la page des [Releases Velox v1.0.0](https://github.com/Ziad-Yousfi/Velox/releases/tag/v1.0.0).
-2. Téléchargez **[Velox.exe](https://github.com/Ziad-Yousfi/Velox/releases/download/v1.0.0/Velox.exe)**.
-3. Lancez directement l'application !
-
----
-
-### Option B : Exécution depuis les Sources Python
-
-#### Prérequis
-* **Système d'exploitation** : Windows 10 ou Windows 11 (64-bit).
-* **Python** : Version 3.10 ou supérieure installée ([python.org](https://www.python.org/)).
-
-#### Étape 1 : Cloner le Répertoire
-```bash
-git clone https://github.com/Ziad-Yousfi/Velox.git
-cd Velox/gaming-launcher
-```
-
-#### Étape 2 : Créer un Environnement Virtuel (Recommandé)
-```bash
-python -m venv venv
-.\venv\Scripts\activate
-```
-
-#### Étape 3 : Installer les Dépendances
-```bash
-pip install -r requirements.txt
-```
-
-#### Étape 4 : Lancer Velox
-```bash
-python main.py
-```
+- [eframe / egui](https://github.com/emilk/egui) 0.31 (moteur glow) pour l'interface.
+- [rusqlite](https://github.com/rusqlite/rusqlite) 0.32 (SQLite intégré) pour le stockage.
+- [chrono](https://github.com/chronotope/chrono) pour les dates et les heures.
+- [image](https://github.com/image-rs/image) pour lire les images PNG/JPEG.
+- [rfd](https://github.com/PolyMeilex/rfd) pour les fenêtres de choix de fichiers et de dossiers.
+- [tray-icon](https://github.com/tauri-apps/tray-icon) pour l'icône de la zone de notification.
+- [windows-sys](https://github.com/microsoft/windows-rs) pour les API Windows (identité dans la barre des tâches, vérification des processus).
 
 ---
 
-## 🏗️ Compilation en Exécutable Autonome (`.exe`)
+## Licence
 
-Le projet inclut un fichier de configuration PyInstaller optimisé ([Velox.spec](file:///e:/Documents/Developpement/Actif/Velox/gaming-launcher/Velox.spec)) :
-
-```bash
-# 1. Se placer dans le dossier gaming-launcher
-cd gaming-launcher
-
-# 2. Compiler avec le fichier de spec
-pyinstaller Velox.spec --clean --noconfirm
-```
-
-L'exécutable généré se trouvera dans le dossier `dist/Velox.exe`.
-
----
-
-## 🎮 Guide d'Utilisation Rapide
-
-| Action | Comment faire ? |
-|--------|-----------------|
-| **Ajouter un jeu** | Cliquez sur `+ AJOUTER` dans la barre supérieure, sélectionnez le fichier `.exe` et une image de couverture. |
-| **Lancer un jeu** | Cliquez sur le bouton `▶ JOUER` de la carte. Le chronométrage démarre immédiatement. |
-| **Consulter les stats d'un jeu** | Cliquez sur l'icône graphique `📊` à côté du bouton Jouer sur la carte. |
-| **Consulter les stats globales** | Cliquez sur `📊` dans la barre supérieure pour afficher le comparatif orthogonal et les KPIs combinés. |
-| **Changer de thème** | Cliquez sur l'icône engrenage `⚙` pour choisir entre les modes sombre, clair ou cyberpunk. |
-| **Réduire en tâche de fond** | Cliquez sur la croix `✕` de la fenêtre : Velox continue d'enregistrer votre temps de jeu dans le systray. |
-| **Quitter définitivement** | Cliquez sur l'icône rouge d'extinction `⏻` dans la barre de titre ou via le clic-droit sur l'icône systray. |
-
----
-
-## 👤 Auteur & Contact
-
-* **Auteur** : [Ziad Yousfi](https://github.com/Ziad-Yousfi)
-* **Email** : `yousfiziadpro@gmail.com`
-* **Projet** : [Velox Gaming Launcher](https://github.com/Ziad-Yousfi/Velox)
-
----
-
-## 📄 Licence
-
-Ce projet est sous licence **MIT**. Vous êtes libre de l'utiliser, l'étudier, le modifier et le distribuer.
+MIT

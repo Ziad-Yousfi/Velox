@@ -1,0 +1,178 @@
+use egui::{Align, Align2, Context, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
+
+use crate::app::VeloxApp;
+use crate::theme::*;
+use crate::ui::widgets::*;
+
+impl VeloxApp {
+    pub fn show_settings_dialog(&mut self, ctx: &Context) {
+        let th = self.theme.clone();
+        let themes = Theme::all();
+        let mut clear_close = false;
+        let mut pending_theme = self.theme_idx;
+        let mut minimize = self.minimize_to_tray;
+        let mut ai_key = self.ai_key.clone();
+        let mut ai_model = self.ai_model.clone();
+        let mut ai_url = self.ai_url.clone();
+
+        let window_closed = modal_shell(
+            ctx,
+            "settings-dialog",
+            "PARAMÈTRES",
+            None,
+            Vec2::new(620.0, 600.0),
+            &th,
+            |ui| {
+                ui.spacing_mut().item_spacing.y = 8.0;
+                section_title(ui, "Thème de l'interface", &th);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 12.0;
+                    for (i, t) in themes.iter().enumerate() {
+                        let selected = i == self.theme_idx;
+                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(176.0, 124.0), Sense::click());
+                        let hovered = resp.hovered();
+                        let p = ui.painter();
+                        let outline = if selected {
+                            t.accent
+                        } else if hovered {
+                            th.accent
+                        } else {
+                            th.border_hl
+                        };
+                        glass_panel(p, rect, 16, t.surface, outline, Some(t.highlight), Some(t.shadow));
+                        if hovered || selected {
+                            glass_glow(p, rect, 16, if selected { t.accent } else { th.accent }, 0.6);
+                            glass_panel(p, rect, 16, t.surface_strong, outline, Some(t.highlight), None);
+                        }
+                        // mini window preview
+                        let preview = Rect::from_min_size(Pos2::new(rect.left() + 12.0, rect.top() + 12.0), Vec2::new(rect.width() - 24.0, 64.0));
+                        p.rect_filled(preview, cr(8), t.bg_bottom);
+                        p.circle_filled(Pos2::new(preview.left() + 18.0, preview.top() + 10.0), 26.0, glass(t.glow1, 110));
+                        p.circle_filled(Pos2::new(preview.right() - 16.0, preview.bottom() - 4.0), 28.0, glass(t.glow2, 110));
+                        p.rect_filled(preview, cr(8), t.surface);
+                        p.rect_stroke(preview, cr(8), Stroke::new(1.0, t.border_hl), StrokeKind::Inside);
+                        p.rect_filled(Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 22.0), Vec2::new(30.0, 8.0)), cr(4), t.accent);
+                        p.rect_filled(Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 36.0), Vec2::new(48.0, 6.0)), cr(3), t.accent2);
+                        p.rect_filled(Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 48.0), Vec2::new(24.0, 6.0)), cr(3), t.border_hl);
+                        p.text(
+                            Pos2::new(rect.left() + 12.0, rect.bottom() - 25.0),
+                            Align2::LEFT_CENTER,
+                            t.name,
+                            f_semi(14.5),
+                            t.text,
+                        );
+                        if selected {
+                            p.circle_filled(Pos2::new(rect.right() - 14.0, rect.top() + 14.0), 9.0, t.accent);
+                            draw_icon(p, Pos2::new(rect.right() - 14.0, rect.top() + 14.0), 10.0, Icon::Check, t.on_accent, 1.8);
+                        }
+                        if resp.clicked() {
+                            pending_theme = i;
+                        }
+                    }
+                });
+
+                ui.add_space(10.0);
+                // Toggle row
+                let (row, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 62.0), Sense::hover());
+                {
+                    let p = ui.painter();
+                    glass_panel(p, row, 12, th.surface_strong, th.border, Some(th.highlight), Some(th.shadow));
+                    p.text(
+                        Pos2::new(row.left() + 16.0, row.top() + 12.0),
+                        Align2::LEFT_TOP,
+                        "Fermer vers la barre système",
+                        f_semi(16.0),
+                        th.text,
+                    );
+                    p.text(
+                        Pos2::new(row.left() + 16.0, row.top() + 34.0),
+                        Align2::LEFT_TOP,
+                        "La croix masque Velox dans la zone de notification.",
+                        f_reg(13.0),
+                        th.text_dim,
+                    );
+                }
+                let toggle_rect = Rect::from_min_size(Pos2::new(row.right() - 14.0 - 44.0, row.center().y - 12.0), Vec2::new(44.0, 24.0));
+                let mut toggle_ui = ui.new_child(egui::UiBuilder::new().max_rect(toggle_rect));
+                toggle(&mut toggle_ui, &mut minimize, &th);
+
+                ui.add_space(8.0);
+                section_title(ui, "Assistant IA — recherche du lanceur (clé API)", &th);
+                ui.label(
+                    egui::RichText::new("Compatible OpenAI, OpenRouter, Groq, Mistral, DeepSeek… La clé est enregistrée dans velox.cfg.")
+                        .font(f_reg(12.5))
+                        .color(th.text_dim),
+                );
+                let iw = ui.available_width();
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("Clé API").font(f_semi(13.5)).color(th.text_dim));
+                });
+                text_input(ui, egui::Id::new("settings-ai-key"), &mut ai_key, "sk-…", &th, iw, false);
+                ui.horizontal(|ui| {
+                    let half = (iw - 10.0) / 2.0;
+                    ui.vertical(|ui| {
+                        ui.set_width(half);
+                        ui.label(egui::RichText::new("Modèle").font(f_semi(13.5)).color(th.text_dim));
+                        text_input(
+                            ui,
+                            egui::Id::new("settings-ai-model"),
+                            &mut ai_model,
+                            crate::ai::DEFAULT_AI_MODEL,
+                            &th,
+                            half,
+                            false,
+                        );
+                    });
+                    ui.add_space(10.0);
+                    ui.vertical(|ui| {
+                        ui.set_width(half);
+                        ui.label(egui::RichText::new("URL de l'API (chat completions)").font(f_semi(13.5)).color(th.text_dim));
+                        text_input(
+                            ui,
+                            egui::Id::new("settings-ai-url"),
+                            &mut ai_url,
+                            crate::ai::DEFAULT_AI_URL,
+                            &th,
+                            half,
+                            false,
+                        );
+                    });
+                });
+
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new("Velox 2.0 — Rust + egui — léger, rapide, sans publicité.")
+                        .font(f_reg(13.5))
+                        .color(th.text_dim),
+                );
+
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if button(ui, 120.0, 36.0, "Fermer", Btn::Primary, &th).clicked() {
+                            clear_close = true;
+                        }
+                    });
+                });
+            },
+        );
+
+        if minimize != self.minimize_to_tray {
+            self.minimize_to_tray = minimize;
+            self.save_settings();
+        }
+        if ai_key.trim() != self.ai_key.trim()
+            || ai_model.trim() != self.ai_model.trim()
+            || ai_url.trim() != self.ai_url.trim()
+        {
+            self.ai_key = ai_key.trim().to_string();
+            self.ai_model = ai_model.trim().to_string();
+            self.ai_url = ai_url.trim().to_string();
+            self.save_settings();
+        }
+        self.set_theme(ctx, pending_theme);
+        if window_closed || clear_close {
+            self.settings_open = false;
+        }
+    }
+}
