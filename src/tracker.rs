@@ -71,7 +71,7 @@ impl Tracker {
         let trimmed = exe_path.trim().trim_matches('"').trim_matches('\'');
         let path = Path::new(trimmed);
         if !path.exists() {
-            return Err(format!("Exécutable introuvable :\n{}", trimmed));
+            return Err(crate::i18n::ft("Executable not found:\n{}", &[trimmed.to_string()]));
         }
         let exe_dir = path.parent().map(|p| p.to_path_buf());
         let lower = trimmed.to_lowercase();
@@ -79,13 +79,13 @@ impl Tracker {
 
         let pid = if is_shortcut {
             shell_execute(trimmed, exe_dir.as_deref(), "open")
-                .ok_or_else(|| "Impossible de lancer le raccourci (autorisation refusée ?)".to_string())?
+                .ok_or_else(|| crate::i18n::t("Could not launch the shortcut (access denied?)").to_string())?
         } else {
             match spawn_process(trimmed, exe_dir.as_deref()) {
                 Ok(pid) => pid,
                 Err(e) if e.kind == LaunchErrorKind::ElevationRequired => {
                     shell_execute(trimmed, exe_dir.as_deref(), "runas")
-                        .ok_or_else(|| "L'élévation administrateur (UAC) a été refusée ou annulée.".to_string())?
+                        .ok_or_else(|| crate::i18n::t("Administrator elevation (UAC) was refused or cancelled.").to_string())?
                 }
                 Err(e) => return Err(e.message),
             }
@@ -148,7 +148,7 @@ fn spawn_process(exe: &str, dir: Option<&Path>) -> Result<u32, LaunchError> {
             let elevation = code == 740 || code == 5;
             Err(LaunchError {
                 kind: if elevation { LaunchErrorKind::ElevationRequired } else { LaunchErrorKind::Other },
-                message: format!("Impossible de lancer « {} » : {}", exe, e),
+                message: crate::i18n::ft("Could not launch “{}”: {}", &[exe.to_string(), e.to_string()]),
             })
         }
     }
@@ -171,7 +171,7 @@ fn spawn_process(exe: &str, dir: Option<&Path>) -> Result<u32, LaunchError> {
         Ok(child) => Ok(child.id()),
         Err(e) => Err(LaunchError {
             kind: LaunchErrorKind::Other,
-            message: format!("Impossible de lancer « {} » : {}", exe, e),
+            message: crate::i18n::ft("Could not launch “{}”: {}", &[exe.to_string(), e.to_string()]),
         }),
     }
 }

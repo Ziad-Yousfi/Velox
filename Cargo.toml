@@ -1,6 +1,6 @@
 [package]
 name = "velox"
-version = "2.0.0"
+version = "2.2.0"
 edition = "2021"
 description = "Velox Gaming Launcher - lightweight game playtime tracker and launcher"
 

@@ -561,7 +561,7 @@ pub fn modal_shell(
 
             let close_rect = Rect::from_min_size(Pos2::new(bar.right() - 40.0, bar.top() + 7.0), Vec2::splat(32.0));
             let mut close_ui = ui.new_child(UiBuilder::new().max_rect(close_rect));
-            if icon_button(&mut close_ui, 32.0, Icon::Close, th, "Fermer", false).clicked() {
+            if icon_button(&mut close_ui, 32.0, Icon::Close, th, crate::i18n::t("Close"), false).clicked() {
                 close_clicked = true;
             }
 

@@ -1,6 +1,7 @@
 use egui::{Align, Align2, Color32, Context, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
 
 use crate::app::{GlobalState, VeloxApp};
+use crate::i18n::{ft, t};
 use crate::models::*;
 use crate::theme::*;
 use crate::ui::stats_dialog::draw_bar_chart;
@@ -13,16 +14,16 @@ impl VeloxApp {
         let close = modal_shell(
             ctx,
             "global-dialog",
-            "STATISTIQUES GLOBALES DE LA BIBLIOTHÈQUE",
+            t("GLOBAL LIBRARY STATISTICS"),
             self.bust_tex.as_ref(),
             Vec2::new(960.0, 640.0),
             &th,
             |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
-                tab_bar(ui, &["Comparatif par jeu", "Statistiques combinées"], &mut st.tab, &th);
+                tab_bar(ui, &[t("Comparison by game"), t("Combined statistics")], &mut st.tab, &th);
 
                 if st.tab == 0 {
-                    section_title(ui, "Repère orthogonal : temps de jeu (heures) par jeu", &th);
+                    section_title(ui, t("Orthogonal chart: playtime (hours) per game"), &th);
                     let hovered = draw_orthogonal(ui, &st.games, &th, 500.0);
                     if let Some(i) = hovered {
                         let g = &st.games[i];
@@ -32,18 +33,16 @@ impl VeloxApp {
                             0.0
                         };
                         ui.label(
-                            egui::RichText::new(format!(
-                                "{}  —  {}  ({:.1} % du temps total)",
-                                g.name,
-                                fmt_playtime(g.total_playtime_seconds),
-                                pct
+                            egui::RichText::new(ft(
+                                "{}  —  {}  ({:.1}% of total time)",
+                                &[g.name.clone(), fmt_playtime(g.total_playtime_seconds), format!("{:.1}", pct)],
                             ))
                             .font(f_semi(14.5))
                             .color(th.accent),
                         );
                     } else {
                         ui.label(
-                            egui::RichText::new("Survolez une barre pour afficher le détail d'un jeu.")
+                            egui::RichText::new(t("Hover a bar to show a game's details."))
                                 .font(f_reg(13.5))
                                 .color(th.text_dim),
                         );
@@ -64,27 +63,31 @@ impl VeloxApp {
                                     ui,
                                     w3,
                                     88.0,
-                                    "TEMPS CUMULÉ",
+                                    t("TOTAL TIME"),
                                     &fmt_playtime(st.stats.total_playtime_seconds),
-                                    &format!("{} secondes au total", st.stats.total_playtime_seconds),
+                                    &ft("{} seconds in total", &[st.stats.total_playtime_seconds.to_string()]),
                                     &th,
                                 );
                                 kpi_card(
                                     ui,
                                     w3,
                                     88.0,
-                                    "BIBLIOTHÈQUE",
-                                    &format!("{} jeu{}", st.stats.total_games, if st.stats.total_games > 1 { "x" } else { "" }),
-                                    "enregistrés dans Velox",
+                                    t("LIBRARY"),
+                                    &if st.stats.total_games > 1 {
+                                        ft("{} games", &[st.stats.total_games.to_string()])
+                                    } else {
+                                        ft("{} game", &[st.stats.total_games.to_string()])
+                                    },
+                                    t("registered in Velox"),
                                     &th,
                                 );
                                 kpi_card(
                                     ui,
                                     w3,
                                     88.0,
-                                    "SESSIONS JOUÉES",
+                                    t("SESSIONS PLAYED"),
                                     &format!("{}", st.stats.total_sessions),
-                                    "parties enregistrées",
+                                    t("recorded sessions"),
                                     &th,
                                 );
                             });
@@ -94,23 +97,23 @@ impl VeloxApp {
                                     ui,
                                     w2,
                                     88.0,
-                                    "MOYENNE / SESSION",
+                                    t("AVERAGE / SESSION"),
                                     &fmt_playtime_short(st.stats.avg_session_seconds),
-                                    "durée moyenne par partie",
+                                    t("average length per session"),
                                     &th,
                                 );
-                                let top_name = st.stats.top_game.as_ref().map(|g| g.name.clone()).unwrap_or_else(|| "Aucun".to_string());
+                                let top_name = st.stats.top_game.as_ref().map(|g| g.name.clone()).unwrap_or_else(|| t("None").to_string());
                                 let top_sub = st
                                     .stats
                                     .top_game
                                     .as_ref()
-                                    .map(|g| format!("{:.1} % du temps total", g.percentage))
+                                    .map(|g| ft("{:.1}% of total time", &[format!("{:.1}", g.percentage)]))
                                     .unwrap_or_else(|| "-".to_string());
                                 kpi_card(
                                     ui,
                                     full - w2 - 12.0,
                                     88.0,
-                                    "JEU FAVORI",
+                                    t("FAVOURITE GAME"),
                                     &truncate_chars(&top_name, 34),
                                     &top_sub,
                                     &th,
@@ -118,12 +121,12 @@ impl VeloxApp {
                             });
 
                             ui.add_space(4.0);
-                            section_title(ui, "Activité combinée quotidienne — 30 derniers jours", &th);
+                            section_title(ui, t("Combined daily activity — last 30 days"), &th);
                             let daily = crate::db::fill_days(&st.daily_map, 30);
                             draw_bar_chart(ui, &daily, &th, 190.0);
 
                             ui.add_space(4.0);
-                            section_title(ui, "Répartition du temps de jeu total", &th);
+                            section_title(ui, t("Breakdown of total playtime"), &th);
                             draw_breakdown(ui, &st, &th, full);
                             ui.add_space(6.0);
                         });
@@ -146,7 +149,7 @@ fn draw_breakdown(ui: &mut Ui, st: &GlobalState, th: &Theme, width: f32) {
     glass_panel(p, rect, 14, th.surface_strong, th.border, Some(th.highlight), Some(th.shadow));
 
     if st.games.is_empty() {
-        p.text(rect.center(), Align2::CENTER_CENTER, "Aucun jeu dans la bibliothèque", f_reg(14.0), th.text_dim);
+        p.text(rect.center(), Align2::CENTER_CENTER, t("No game in the library"), f_reg(14.0), th.text_dim);
         return;
     }
     for (row, g) in st.games.iter().enumerate() {
@@ -187,7 +190,7 @@ fn draw_orthogonal(ui: &mut Ui, games: &[Game], th: &Theme, height: f32) -> Opti
     let p = ui.painter();
     glass_panel(p, rect, 14, th.bg, th.border_hl, Some(th.highlight), None);
     if games.is_empty() {
-        p.text(rect.center(), Align2::CENTER_CENTER, "Aucun jeu dans la bibliothèque", f_bold(18.0), th.text_dim);
+        p.text(rect.center(), Align2::CENTER_CENTER, t("No game in the library"), f_bold(18.0), th.text_dim);
         return None;
     }
     let ml = 66.0;
@@ -247,7 +250,7 @@ fn draw_orthogonal(ui: &mut Ui, games: &[Game], th: &Theme, height: f32) -> Opti
         th.accent,
         Stroke::NONE,
     ));
-    p.text(Pos2::new(left + 10.0, top - 24.0), Align2::LEFT_CENTER, "HEURES (h)", f_bold(13.5), th.accent);
+    p.text(Pos2::new(left + 10.0, top - 24.0), Align2::LEFT_CENTER, t("HOURS (h)"), f_bold(13.5), th.accent);
     p.line_segment([Pos2::new(left, bottom), Pos2::new(right + 10.0, bottom)], axis);
     p.add(egui::Shape::convex_polygon(
         vec![
@@ -258,7 +261,7 @@ fn draw_orthogonal(ui: &mut Ui, games: &[Game], th: &Theme, height: f32) -> Opti
         th.accent,
         Stroke::NONE,
     ));
-    p.text(Pos2::new(right, bottom + 36.0), Align2::RIGHT_CENTER, "JEUX", f_bold(13.5), th.accent);
+    p.text(Pos2::new(right, bottom + 36.0), Align2::RIGHT_CENTER, t("GAMES"), f_bold(13.5), th.accent);
 
     let n = games.len() as f32;
     let slot = cw / n;

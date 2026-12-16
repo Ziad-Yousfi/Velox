@@ -5,13 +5,13 @@ use crate::theme::*;
 pub const EMBLEM_COUNT: usize = 30;
 
 pub const EMBLEM_NAMES: [&str; EMBLEM_COUNT] = [
-    "Aigle", "Casque", "Glaive", "Bouclier", "Laurier", "Colonne", "Temple", "Amphore", "Lyre", "Couronne",
-    "Loup", "Lion", "Cheval", "Galère", "Foudre", "Trident", "Croissant", "Soleil", "Étoile", "Masque",
-    "Dés", "Parchemin", "Clé", "Denier", "Sablier", "Torche", "Chouette", "Serpent", "Sanglier", "Colisée",
+    "Eagle", "Helmet", "Glaive", "Shield", "Laurel", "Column", "Temple", "Amphora", "Lyre", "Crown",
+    "Wolf", "Lion", "Horse", "Galley", "Lightning", "Trident", "Crescent", "Sun", "Star", "Mask",
+    "Dice", "Scroll", "Key", "Denarius", "Hourglass", "Torch", "Owl", "Serpent", "Boar", "Colosseum",
 ];
 
 pub fn emblem_name(emblem: i64) -> &'static str {
-    EMBLEM_NAMES[emblem.rem_euclid(EMBLEM_COUNT as i64) as usize]
+    crate::i18n::t(EMBLEM_NAMES[emblem.rem_euclid(EMBLEM_COUNT as i64) as usize])
 }
 
 /// Pick a pseudo-random emblem number (no extra dependency).

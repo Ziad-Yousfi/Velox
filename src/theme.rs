@@ -219,17 +219,25 @@ pub fn install_fonts(ctx: &Context) {
         ))),
     );
 
+    fonts.font_data.insert(
+        "NotoNaskhArabic".into(),
+        Arc::new(FontData::from_static(include_bytes!(
+            "../assets/fonts/NotoNaskhArabic-Regular.ttf"
+        ))),
+    );
+
     if let Some(prop) = fonts.families.get_mut(&FontFamily::Proportional) {
         prop.clear();
         prop.push("EBGaramond".into());
         prop.push("Marcellus".into());
+        prop.push("NotoNaskhArabic".into());
         prop.push("NotoEmoji-Regular".into());
         prop.push("emoji-icon-font".into());
     }
     if let Some(mono) = fonts.families.get_mut(&FontFamily::Monospace) {
         mono.insert(0, "EBGaramond".into());
     }
-    let mut roman = vec!["Marcellus".to_string(), "EBGaramond".to_string()];
+    let mut roman = vec!["Marcellus".to_string(), "EBGaramond".to_string(), "NotoNaskhArabic".to_string()];
     roman.push("NotoEmoji-Regular".into());
     roman.push("emoji-icon-font".into());
     fonts.families.insert(family_bold(), roman.clone());

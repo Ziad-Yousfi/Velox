@@ -1,6 +1,7 @@
 use egui::{Align, Align2, Context, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 
 use crate::app::VeloxApp;
+use crate::i18n::{ft, t, Lang};
 use crate::theme::*;
 use crate::ui::widgets::*;
 
@@ -10,6 +11,7 @@ impl VeloxApp {
         let themes = Theme::all();
         let mut clear_close = false;
         let mut pending_theme = self.theme_idx;
+        let mut pending_lang = self.lang;
         let mut minimize = self.minimize_to_tray;
         let mut ai_key = self.ai_key.clone();
         let mut ai_model = self.ai_model.clone();
@@ -23,52 +25,55 @@ impl VeloxApp {
         let window_closed = modal_shell(
             ctx,
             "settings-dialog",
-            "PARAMÈTRES",
+            t("SETTINGS"),
             None,
             Vec2::new(620.0, 644.0),
             &th,
             |ui| {
-                ui.spacing_mut().item_spacing.y = 6.0;
-                section_title(ui, "Thème de l'interface", &th);
+                ui.spacing_mut().item_spacing.y = 5.0;
+                section_title(ui, t("Interface theme"), &th);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 12.0;
-                    for (i, t) in themes.iter().enumerate() {
+                    for (i, theme) in themes.iter().enumerate() {
                         let selected = i == self.theme_idx;
-                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(176.0, 124.0), Sense::click());
+                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(176.0, 100.0), Sense::click());
                         let hovered = resp.hovered();
                         let p = ui.painter();
                         let outline = if selected {
-                            t.accent
+                            theme.accent
                         } else if hovered {
                             th.accent
                         } else {
                             th.border_hl
                         };
-                        glass_panel(p, rect, 16, t.surface, outline, Some(t.highlight), Some(t.shadow));
+                        glass_panel(p, rect, 16, theme.surface, outline, Some(theme.highlight), Some(theme.shadow));
                         if hovered || selected {
-                            glass_glow(p, rect, 16, if selected { t.accent } else { th.accent }, 0.6);
-                            glass_panel(p, rect, 16, t.surface_strong, outline, Some(t.highlight), None);
+                            glass_glow(p, rect, 16, if selected { theme.accent } else { th.accent }, 0.6);
+                            glass_panel(p, rect, 16, theme.surface_strong, outline, Some(theme.highlight), None);
                         }
                         // mini window preview
-                        let preview = Rect::from_min_size(Pos2::new(rect.left() + 12.0, rect.top() + 12.0), Vec2::new(rect.width() - 24.0, 64.0));
-                        p.rect_filled(preview, cr(8), t.bg_bottom);
-                        p.circle_filled(Pos2::new(preview.left() + 18.0, preview.top() + 10.0), 26.0, glass(t.glow1, 110));
-                        p.circle_filled(Pos2::new(preview.right() - 16.0, preview.bottom() - 4.0), 28.0, glass(t.glow2, 110));
-                        p.rect_filled(preview, cr(8), t.surface);
-                        p.rect_stroke(preview, cr(8), Stroke::new(1.0, t.border_hl), StrokeKind::Inside);
-                        p.rect_filled(Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 22.0), Vec2::new(30.0, 8.0)), cr(4), t.accent);
-                        p.rect_filled(Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 36.0), Vec2::new(48.0, 6.0)), cr(3), t.accent2);
-                        p.rect_filled(Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 48.0), Vec2::new(24.0, 6.0)), cr(3), t.border_hl);
+                        let preview = Rect::from_min_size(
+                            Pos2::new(rect.left() + 12.0, rect.top() + 10.0),
+                            Vec2::new(rect.width() - 24.0, 52.0),
+                        );
+                        p.rect_filled(preview, cr(8), theme.bg_bottom);
+                        p.circle_filled(Pos2::new(preview.left() + 18.0, preview.top() + 10.0), 26.0, glass(theme.glow1, 110));
+                        p.circle_filled(Pos2::new(preview.right() - 16.0, preview.bottom() - 4.0), 28.0, glass(theme.glow2, 110));
+                        p.rect_filled(preview, cr(8), theme.surface);
+                        p.rect_stroke(preview, cr(8), Stroke::new(1.0, theme.border_hl), StrokeKind::Inside);
+                        p.rect_filled(Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 16.0), Vec2::new(30.0, 7.0)), cr(4), theme.accent);
+                        p.rect_filled(Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 28.0), Vec2::new(48.0, 5.0)), cr(3), theme.accent2);
+                        p.rect_filled(Rect::from_min_size(Pos2::new(preview.left() + 8.0, preview.top() + 38.0), Vec2::new(24.0, 5.0)), cr(3), theme.border_hl);
                         p.text(
-                            Pos2::new(rect.left() + 12.0, rect.bottom() - 25.0),
+                            Pos2::new(rect.left() + 12.0, rect.bottom() - 22.0),
                             Align2::LEFT_CENTER,
-                            t.name,
+                            theme.name,
                             f_semi(14.5),
-                            t.text,
+                            theme.text,
                         );
                         if selected {
-                            p.circle_filled(Pos2::new(rect.right() - 14.0, rect.top() + 14.0), 9.0, t.accent);
-                            draw_icon(p, Pos2::new(rect.right() - 14.0, rect.top() + 14.0), 10.0, Icon::Check, t.on_accent, 1.8);
+                            p.circle_filled(Pos2::new(rect.right() - 14.0, rect.top() + 14.0), 9.0, theme.accent);
+                            draw_icon(p, Pos2::new(rect.right() - 14.0, rect.top() + 14.0), 10.0, Icon::Check, theme.on_accent, 1.8);
                         }
                         if resp.clicked() {
                             pending_theme = i;
@@ -76,23 +81,39 @@ impl VeloxApp {
                     }
                 });
 
-                ui.add_space(10.0);
+                ui.add_space(2.0);
+                // Language row
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(t("Language")).font(f_semi(15.0)).color(th.text_dim));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        for lang in Lang::ALL.into_iter().rev() {
+                            let selected = lang == self.lang;
+                            let kind = if selected { Btn::Primary } else { Btn::Outline };
+                            if button(ui, 104.0, 30.0, lang.native_name(), kind, &th).clicked() {
+                                pending_lang = lang;
+                            }
+                        }
+                    });
+                });
+
+                ui.add_space(4.0);
                 // Toggle row
-                let (row, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 62.0), Sense::hover());
+                let (row, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 54.0), Sense::hover());
                 {
                     let p = ui.painter();
                     glass_panel(p, row, 12, th.surface_strong, th.border, Some(th.highlight), Some(th.shadow));
                     p.text(
-                        Pos2::new(row.left() + 16.0, row.top() + 12.0),
+                        Pos2::new(row.left() + 16.0, row.top() + 10.0),
                         Align2::LEFT_TOP,
-                        "Fermer vers la barre système",
+                        t("Close to system tray"),
                         f_semi(16.0),
                         th.text,
                     );
                     p.text(
-                        Pos2::new(row.left() + 16.0, row.top() + 34.0),
+                        Pos2::new(row.left() + 16.0, row.top() + 30.0),
                         Align2::LEFT_TOP,
-                        "La croix masque Velox dans la zone de notification.",
+                        t("The cross hides Velox in the notification area."),
                         f_reg(13.0),
                         th.text_dim,
                     );
@@ -101,23 +122,23 @@ impl VeloxApp {
                 let mut toggle_ui = ui.new_child(egui::UiBuilder::new().max_rect(toggle_rect));
                 toggle(&mut toggle_ui, &mut minimize, &th);
 
-                ui.add_space(8.0);
-                section_title(ui, "Assistant IA — recherche du lanceur (clé API)", &th);
+                ui.add_space(4.0);
+                section_title(ui, t("AI assistant — launcher search (API key)"), &th);
                 ui.label(
-                    egui::RichText::new("Compatible OpenAI, OpenRouter, Groq, Mistral, DeepSeek… La clé est enregistrée dans velox.cfg.")
+                    egui::RichText::new(t("Works with OpenAI, OpenRouter, Groq, Mistral, DeepSeek… The key is stored in velox.cfg."))
                         .font(f_reg(12.5))
                         .color(th.text_dim),
                 );
                 let iw = ui.available_width();
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Clé API").font(f_semi(13.5)).color(th.text_dim));
+                    ui.label(egui::RichText::new(t("API key")).font(f_semi(13.5)).color(th.text_dim));
                 });
                 text_input(ui, egui::Id::new("settings-ai-key"), &mut ai_key, "sk-…", &th, iw, false);
                 ui.horizontal(|ui| {
                     let half = (iw - 10.0) / 2.0;
                     ui.vertical(|ui| {
                         ui.set_width(half);
-                        ui.label(egui::RichText::new("Modèle").font(f_semi(13.5)).color(th.text_dim));
+                        ui.label(egui::RichText::new(t("Model")).font(f_semi(13.5)).color(th.text_dim));
                         text_input(
                             ui,
                             egui::Id::new("settings-ai-model"),
@@ -131,7 +152,7 @@ impl VeloxApp {
                     ui.add_space(10.0);
                     ui.vertical(|ui| {
                         ui.set_width(half);
-                        ui.label(egui::RichText::new("URL de l'API (chat completions)").font(f_semi(13.5)).color(th.text_dim));
+                        ui.label(egui::RichText::new(t("API URL (chat completions)")).font(f_semi(13.5)).color(th.text_dim));
                         text_input(
                             ui,
                             egui::Id::new("settings-ai-url"),
@@ -144,24 +165,24 @@ impl VeloxApp {
                     });
                 });
 
-                ui.add_space(4.0);
+                ui.add_space(2.0);
                 // Update row: version label + check button + status.
                 ui.horizontal(|ui| {
                     ui.label(
-                        egui::RichText::new(format!(
-                            "Velox {} — Rust + egui — léger, rapide, sans publicité.",
-                            crate::update::CURRENT_VERSION
+                        egui::RichText::new(ft(
+                            "Velox {} — Rust + egui — light, fast, no ads.",
+                            &[crate::update::CURRENT_VERSION.to_string()],
                         ))
                         .font(f_reg(13.5))
                         .color(th.text_dim),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let label = if update_pending { "Vérification…" } else { "Vérifier les mises à jour" };
+                        let label = if update_pending { t("Checking…") } else { t("Check for updates") };
                         if button(ui, 190.0, 30.0, label, Btn::Outline, &th).clicked() && !update_pending {
                             do_check_update = true;
                         }
                         if update_url.is_some() {
-                            if button(ui, 96.0, 30.0, "Ouvrir", Btn::Primary, &th).clicked() {
+                            if button(ui, 96.0, 30.0, t("Open"), Btn::Primary, &th).clicked() {
                                 if let Some(u) = &update_url {
                                     crate::ai::open_url(u);
                                 }
@@ -178,10 +199,10 @@ impl VeloxApp {
                     );
                 }
 
-                ui.add_space(4.0);
+                ui.add_space(2.0);
                 ui.horizontal(|ui| {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if button(ui, 120.0, 36.0, "Fermer", Btn::Primary, &th).clicked() {
+                        if button(ui, 120.0, 36.0, t("Close"), Btn::Primary, &th).clicked() {
                             clear_close = true;
                         }
                     });
@@ -203,6 +224,7 @@ impl VeloxApp {
             self.save_settings();
         }
         self.set_theme(ctx, pending_theme);
+        self.set_language(pending_lang);
         if do_check_update {
             self.check_for_update(ctx);
         }

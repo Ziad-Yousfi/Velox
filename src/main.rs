@@ -2,6 +2,8 @@
 
 mod ai;
 mod app;
+mod ar_tables;
+mod i18n;
 mod covers;
 mod db;
 mod models;

@@ -3,6 +3,7 @@ use std::path::Path;
 use egui::{Align, Align2, Color32, Context, Id, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2};
 
 use crate::app::{AddDialogState, DetectedGame, VeloxApp};
+use crate::i18n::{ft, t};
 use crate::models::truncate_chars;
 use crate::theme::*;
 use crate::ui::widgets::*;
@@ -22,13 +23,13 @@ impl VeloxApp {
         let window_closed = modal_shell(
             ctx,
             "add-dialog",
-            "AJOUTER DES JEUX",
+            t("ADD GAMES"),
             None,
             Vec2::new(620.0, 560.0),
             &th,
             |ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
-                tab_bar(ui, &["Scanner des dossiers", "Manuel (.exe)", "IA (clé API)"], &mut dlg.tab, &th);
+                tab_bar(ui, &[t("Scan folders"), t("Manual (.exe)"), t("AI (API key)")], &mut dlg.tab, &th);
                 ui.add_space(2.0);
                 if dlg.tab == 0 {
                     scan_tab(ui, &mut dlg, &th, ctx, &mut added, &mut close);
@@ -49,15 +50,7 @@ impl VeloxApp {
         }
         if count > 0 {
             self.refresh_games();
-            self.toast(
-                format!(
-                    "{} jeu{} ajouté{}.",
-                    count,
-                    if count > 1 { "x" } else { "" },
-                    if count > 1 { "s" } else { "" }
-                ),
-                false,
-            );
+            self.toast(ft("{} game(s) added.", &[count.to_string()]), false);
         }
         if !close {
             self.add_dialog = Some(dlg);
@@ -77,17 +70,17 @@ fn scan_tab(
 
     // Header row
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("Dossiers à scanner").font(f_semi(15.0)).color(th.text));
+        ui.label(egui::RichText::new(t("Folders to scan")).font(f_semi(15.0)).color(th.text));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if button(ui, 96.0, 30.0, "Tout effacer", Btn::Outline, th).clicked() {
+            if button(ui, 96.0, 30.0, t("Clear all"), Btn::Outline, th).clicked() {
                 dlg.folders.clear();
                 dlg.detected.clear();
                 dlg.status.clear();
                 dlg.status_error = false;
             }
-            if button(ui, 152.0, 30.0, "+ Ajouter dossier", Btn::Primary, th).clicked() {
+            if button(ui, 152.0, 30.0, t("+ Add folder"), Btn::Primary, th).clicked() {
                 if let Some(folder) = rfd::FileDialog::new()
-                    .set_title("Sélectionner un dossier de jeux")
+                    .set_title(t("Select a games folder"))
                     .pick_folder()
                 {
                     let s = folder.to_string_lossy().to_string();
@@ -95,7 +88,7 @@ fn scan_tab(
                         dlg.folders.push(s);
                     }
                     let n = dlg.folders.len();
-                    dlg.status = format!("{} dossier{} prêt{} à être analysé{}.", n, if n > 1 { "s" } else { "" }, if n > 1 { "s" } else { "" }, if n > 1 { "s" } else { "" });
+                    dlg.status = ft("{} folder(s) ready to scan.", &[n.to_string()]);
                     dlg.status_error = false;
                     ctx.request_repaint();
                 }
@@ -113,7 +106,7 @@ fn scan_tab(
         ui.painter().text(
             list_rect.center(),
             Align2::CENTER_CENTER,
-            "Aucun dossier sélectionné.",
+            t("No folder selected."),
             f_reg(14.0),
             th.text_dim,
         );
@@ -141,7 +134,7 @@ fn scan_tab(
                             Vec2::splat(22.0),
                         )),
                     );
-                    if icon_button(&mut rm_ui, 22.0, Icon::Close, th, "Retirer ce dossier", false).clicked() {
+                    if icon_button(&mut rm_ui, 22.0, Icon::Close, th, t("Remove this folder"), false).clicked() {
                         remove_idx = Some(i);
                     }
                 }
@@ -152,10 +145,10 @@ fn scan_tab(
     }
 
     // Scan button
-    if button(ui, avail, 36.0, "Scanner les dossiers", Btn::Outline, th).clicked() {
+    if button(ui, avail, 36.0, t("Scan folders"), Btn::Outline, th).clicked() {
         dlg.detected.clear();
         if dlg.folders.is_empty() {
-            dlg.status = "Aucun dossier sélectionné.".to_string();
+            dlg.status = t("No folder selected.").to_string();
             dlg.status_error = true;
         } else {
             let mut found = 0usize;
@@ -180,16 +173,12 @@ fn scan_tab(
                 }
             }
             if missing.is_empty() {
-                dlg.status = format!(
-                    "{} jeu{} détecté{} sur {} dossier{}.",
-                    found,
-                    if found > 1 { "x" } else { "" },
-                    if found > 1 { "s" } else { "" },
-                    dlg.folders.len(),
-                    if dlg.folders.len() > 1 { "s" } else { "" }
+                dlg.status = ft(
+                    "{} game(s) detected in {} folder(s).",
+                    &[found.to_string(), dlg.folders.len().to_string()],
                 );
             } else {
-                dlg.status = format!("{} trouvé(s). Aucun .exe dans : {}", found, missing.join(", "));
+                dlg.status = ft("{} found. No .exe in: {}", &[found.to_string(), missing.join(", ")]);
             }
             dlg.status_error = found == 0;
         }
@@ -209,7 +198,7 @@ fn scan_tab(
         ui.painter().text(
             det_rect.center(),
             Align2::CENTER_CENTER,
-            "Les jeux détectés apparaîtront ici.",
+            t("Detected games will appear here."),
             f_reg(14.0),
             th.text_dim,
         );
@@ -253,7 +242,7 @@ fn scan_tab(
                             egui::TextEdit::singleline(&mut det.name)
                                 .id(Id::new(("detected-name", idx)))
                                 .frame(false)
-                                .hint_text(egui::RichText::new("Nom du jeu").color(th.text_dim).font(f_reg(14.0)))
+                                .hint_text(egui::RichText::new(t("Game name")).color(th.text_dim).font(f_reg(14.0)))
                                 .text_color(th.text)
                                 .font(f_semi(14.5)),
                         );
@@ -272,7 +261,7 @@ fn scan_tab(
                         Vec2::splat(24.0),
                     );
                     let mut rm_ui = ui.new_child(UiBuilder::new().max_rect(rm_rect));
-                    if icon_button(&mut rm_ui, 24.0, Icon::Close, th, "Retirer", false).clicked() {
+                    if icon_button(&mut rm_ui, 24.0, Icon::Close, th, t("Remove"), false).clicked() {
                         remove_det = Some(idx);
                     }
                 }
@@ -284,18 +273,18 @@ fn scan_tab(
 
     // Bottom actions
     ui.horizontal(|ui| {
-        if button(ui, 130.0, 34.0, "Tout sélectionner", Btn::Outline, th).clicked() {
+        if button(ui, 130.0, 34.0, t("Select all"), Btn::Outline, th).clicked() {
             for d in &mut dlg.detected {
                 d.selected = true;
             }
         }
-        if button(ui, 98.0, 34.0, "Tout désel.", Btn::Outline, th).clicked() {
+        if button(ui, 98.0, 34.0, t("Deselect all"), Btn::Outline, th).clicked() {
             for d in &mut dlg.detected {
                 d.selected = false;
             }
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if button(ui, 164.0, 34.0, "Ajouter la sélection", Btn::Primary, th).clicked() {
+            if button(ui, 164.0, 34.0, t("Add selection"), Btn::Primary, th).clicked() {
                 let picked: Vec<(String, String)> = dlg
                     .detected
                     .iter()
@@ -303,7 +292,7 @@ fn scan_tab(
                     .map(|d| (d.name.trim().to_string(), d.exe_path.clone()))
                     .collect();
                 if picked.is_empty() {
-                    dlg.status = "Sélectionnez au moins un jeu.".to_string();
+                    dlg.status = t("Select at least one game.").to_string();
                     dlg.status_error = true;
                 } else {
                     for (name, exe) in picked {
@@ -327,20 +316,20 @@ fn manual_tab(
     ui.spacing_mut().item_spacing.y = 5.0;
     let w = ui.available_width();
 
-    section_title(ui, "Nom du jeu", th);
+    section_title(ui, t("Game name"), th);
     let name_err = !dlg.manual_error.is_empty() && dlg.manual_name.trim().is_empty();
     text_input(
         ui,
         Id::new("add-manual-name"),
         &mut dlg.manual_name,
-        "Entrez le nom du jeu…",
+        t("Enter the game name…"),
         th,
         w,
         name_err,
     );
 
     ui.add_space(6.0);
-    section_title(ui, "Exécutable (.exe, .lnk)", th);
+    section_title(ui, t("Executable (.exe, .lnk)"), th);
     ui.horizontal(|ui| {
         let bw = 114.0;
         let iw = (ui.available_width() - bw - 8.0).max(100.0);
@@ -349,15 +338,15 @@ fn manual_tab(
             ui,
             Id::new("add-manual-exe"),
             &mut dlg.manual_exe,
-            "Sélectionnez l'exécutable du jeu…",
+            t("Select the game executable…"),
             th,
             iw,
             exe_err,
         );
-        if button(ui, bw, 36.0, "Parcourir…", Btn::Outline, th).clicked() {
+        if button(ui, bw, 36.0, t("Browse…"), Btn::Outline, th).clicked() {
             if let Some(path) = rfd::FileDialog::new()
-                .set_title("Sélectionner l'exécutable du jeu")
-                .add_filter("Exécutables", &["exe", "lnk", "bat", "cmd"])
+                .set_title(t("Select the game executable"))
+                .add_filter(t("Executables"), &["exe", "lnk", "bat", "cmd"])
                 .pick_file()
             {
                 if dlg.manual_name.trim().is_empty() {
@@ -372,9 +361,9 @@ fn manual_tab(
     });
 
     ui.add_space(6.0);
-    section_title(ui, "Photo de couverture (optionnel, format 1:1)", th);
+    section_title(ui, t("Cover image (optional, 1:1)"), th);
     ui.label(
-        egui::RichText::new("Sans photo, une icône romaine aléatoire sera attribuée au jeu.")
+        egui::RichText::new(t("Without a picture, a random Roman emblem is given to the game."))
             .font(f_reg(12.5))
             .color(th.text_dim),
     );
@@ -390,10 +379,10 @@ fn manual_tab(
             iw,
             false,
         );
-        if button(ui, bw, 36.0, "Parcourir…", Btn::Outline, th).clicked() {
+        if button(ui, bw, 36.0, t("Browse…"), Btn::Outline, th).clicked() {
             if let Some(path) = rfd::FileDialog::new()
-                .set_title("Sélectionner une image de couverture")
-                .add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp"])
+                .set_title(t("Select a cover image"))
+                .add_filter(t("Images"), &["png", "jpg", "jpeg", "webp", "bmp"])
                 .pick_file()
             {
                 dlg.manual_cover = path.to_string_lossy().to_string();
@@ -409,19 +398,19 @@ fn manual_tab(
 
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if button(ui, 100.0, 38.0, "Annuler", Btn::Outline, th).clicked() {
+        if button(ui, 100.0, 38.0, t("Cancel"), Btn::Outline, th).clicked() {
             *close = true;
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if button(ui, 140.0, 38.0, "Ajouter", Btn::Primary, th).clicked() {
+            if button(ui, 140.0, 38.0, t("Add"), Btn::Primary, th).clicked() {
                 let name = dlg.manual_name.trim().to_string();
                 let exe = dlg.manual_exe.trim().trim_matches('"').to_string();
                 if name.is_empty() {
-                    dlg.manual_error = "Le nom du jeu est obligatoire.".to_string();
+                    dlg.manual_error = t("The game name is required.").to_string();
                 } else if exe.is_empty() {
-                    dlg.manual_error = "Sélectionnez l'exécutable du jeu.".to_string();
+                    dlg.manual_error = t("Select the game executable.").to_string();
                 } else if !Path::new(&exe).exists() {
-                    dlg.manual_error = format!("Fichier introuvable : {}", exe);
+                    dlg.manual_error = ft("File not found: {}", &[exe]);
                 } else {
                     let cover = {
                         let c = dlg.manual_cover.trim().to_string();
@@ -458,7 +447,7 @@ fn ai_tab(
                 dlg.ai_pending = false;
                 match res {
                     Ok((exe, name)) => {
-                        dlg.ai_status = format!("Lanceur trouvé : {}", exe);
+                        dlg.ai_status = ft("Launcher found: {}", &[exe.clone()]);
                         dlg.ai_error = false;
                         dlg.ai_result = Some((name, exe));
                     }
@@ -475,7 +464,7 @@ fn ai_tab(
         }
     }
 
-    section_title(ui, "Dossier du jeu à analyser", th);
+    section_title(ui, t("Folder of the game to analyze"), th);
     ui.horizontal(|ui| {
         let bw = 114.0;
         let iw = (ui.available_width() - bw - 8.0).max(100.0);
@@ -483,14 +472,14 @@ fn ai_tab(
             ui,
             Id::new("add-ai-folder"),
             &mut dlg.ai_folder,
-            "Sélectionnez le dossier du jeu…",
+            t("Select the folder of the game…"),
             th,
             iw,
             false,
         );
-        if button(ui, bw, 36.0, "Parcourir…", Btn::Outline, th).clicked() {
+        if button(ui, bw, 36.0, t("Browse…"), Btn::Outline, th).clicked() {
             if let Some(folder) = rfd::FileDialog::new()
-                .set_title("Sélectionner le dossier du jeu")
+                .set_title(t("Select the game folder"))
                 .pick_folder()
             {
                 dlg.ai_folder = folder.to_string_lossy().to_string();
@@ -503,13 +492,13 @@ fn ai_tab(
 
     if cfg.key.trim().is_empty() {
         ui.label(
-            egui::RichText::new("Aucune clé API configurée. Ouvrez Paramètres pour ajouter votre clé, le modèle et l'URL de l'API.")
+            egui::RichText::new(t("No API key configured. Open Settings to add your key, model and API URL."))
                 .font(f_semi(13.5))
                 .color(th.danger),
         );
     } else {
         ui.label(
-            egui::RichText::new(format!("L'IA analyse les exécutables du dossier et choisit le vrai lanceur du jeu. Modèle : {}", cfg.model))
+            egui::RichText::new(ft("The AI reads the executables in the folder and picks the real game launcher. Model: {}", &[cfg.model.clone()]))
                 .font(f_reg(13.0))
                 .color(th.text_dim),
         );
@@ -521,7 +510,7 @@ fn ai_tab(
         ui,
         w,
         38.0,
-        if dlg.ai_pending { "Recherche en cours…" } else { "Demander à l'IA de trouver le lanceur" },
+        if dlg.ai_pending { t("Searching…") } else { t("Ask the AI to find the launcher") },
         if can_ask { Btn::Primary } else { Btn::Outline },
         th,
     );
@@ -529,7 +518,7 @@ fn ai_tab(
         let folder_str = dlg.ai_folder.trim().trim_matches('"').to_string();
         let folder = Path::new(&folder_str).to_path_buf();
         if !folder.is_dir() {
-            dlg.ai_status = "Dossier introuvable.".to_string();
+            dlg.ai_status = t("Folder not found.").to_string();
             dlg.ai_error = true;
             dlg.ai_result = None;
         } else {
@@ -546,7 +535,7 @@ fn ai_tab(
             dlg.ai_rx = Some(rx);
             dlg.ai_pending = true;
             dlg.ai_result = None;
-            dlg.ai_status = "L'IA cherche le lanceur…".to_string();
+            dlg.ai_status = t("The AI is looking for the launcher…").to_string();
             dlg.ai_error = false;
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
@@ -568,7 +557,7 @@ fn ai_tab(
         p.text(
             Pos2::new(card.left() + 14.0, card.top() + 14.0),
             Align2::LEFT_TOP,
-            "LANCEUR PROPOSÉ PAR L'IA",
+            t("LAUNCHER PROPOSED BY THE AI"),
             f_semi(11.5),
             th.accent,
         );
@@ -591,7 +580,7 @@ fn ai_tab(
             Vec2::new(170.0, 34.0),
         );
         let mut b_ui = ui.new_child(UiBuilder::new().max_rect(btn_rect).layout(Layout::left_to_right(Align::Center)));
-        if button(&mut b_ui, 170.0, 34.0, "Ajouter ce jeu", Btn::Primary, th).clicked() {
+        if button(&mut b_ui, 170.0, 34.0, t("Add this game"), Btn::Primary, th).clicked() {
             added.push((name.clone(), exe.clone(), None));
             *close = true;
         }
@@ -600,15 +589,15 @@ fn ai_tab(
             Vec2::new(140.0, 34.0),
         );
         let mut n_ui = ui.new_child(UiBuilder::new().max_rect(next_rect).layout(Layout::left_to_right(Align::Center)));
-        if button(&mut n_ui, 140.0, 34.0, "Effacer", Btn::Outline, th).clicked() {
+        if button(&mut n_ui, 140.0, 34.0, t("Clear"), Btn::Outline, th).clicked() {
             dlg.ai_result = None;
             dlg.ai_status.clear();
         }
     } else {
         let msg = if dlg.ai_pending {
-            "Patientez, la réponse arrive…"
+            t("Please wait, the answer is coming…")
         } else {
-            "Le lanceur trouvé par l'IA s'affichera ici."
+            t("The launcher found by the AI will show here.")
         };
         ui.painter().text(
             card.center(),

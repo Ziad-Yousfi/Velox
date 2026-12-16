@@ -45,13 +45,13 @@ pub fn check_latest() -> Result<UpdateInfo, String> {
         "Accept: application/vnd.github+json\r\nUser-Agent: Velox\r\n",
     )?;
     if status == 404 {
-        return Err("Aucune version publiée sur GitHub pour le moment.".to_string());
+        return Err(crate::i18n::t("No release published on GitHub yet.").to_string());
     }
     if status != 200 {
-        return Err(format!("Le serveur GitHub a répondu HTTP {}.", status));
+        return Err(crate::i18n::ft("The GitHub server answered HTTP {}.", &[status.to_string()]));
     }
     let v: serde_json::Value =
-        serde_json::from_str(&body).map_err(|_| "Réponse invalide du serveur GitHub.".to_string())?;
+        serde_json::from_str(&body).map_err(|_| crate::i18n::t("Invalid response from the GitHub server.").to_string())?;
     let tag = v
         .get("tag_name")
         .and_then(|t| t.as_str())
@@ -59,7 +59,7 @@ pub fn check_latest() -> Result<UpdateInfo, String> {
         .trim()
         .to_string();
     if tag.is_empty() {
-        return Err("Aucune version publiée sur GitHub pour le moment.".to_string());
+        return Err(crate::i18n::t("No release published on GitHub yet.").to_string());
     }
     let latest = tag.trim_start_matches(['v', 'V']).to_string();
     let url = v

@@ -14,6 +14,7 @@ use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIc
 
 use crate::covers::CoverCache;
 use crate::db::Database;
+use crate::i18n::{self, ft, t, Lang};
 use crate::models::*;
 use crate::theme::*;
 use crate::tracker::Tracker;
@@ -175,6 +176,7 @@ pub struct VeloxApp {
     pub theme: Theme,
     pub theme_idx: usize,
     pub minimize_to_tray: bool,
+    pub lang: Lang,
     pub games: Vec<Game>,
     pub cover_cache: CoverCache,
     pub tracker: Tracker,
@@ -222,10 +224,11 @@ fn resolve_db_path() -> PathBuf {
     exe_db
 }
 
-fn load_settings(dir: &Path) -> (usize, bool, crate::ai::AiConfig) {
+fn load_settings(dir: &Path) -> (usize, bool, crate::ai::AiConfig, Lang) {
     let mut theme_idx = 0usize;
     let mut minimize = true;
     let mut ai = crate::ai::AiConfig::default();
+    let mut lang = Lang::En;
     if let Ok(text) = std::fs::read_to_string(dir.join("velox.cfg")) {
         for line in text.lines() {
             let mut parts = line.splitn(2, '=');
@@ -234,6 +237,7 @@ fn load_settings(dir: &Path) -> (usize, bool, crate::ai::AiConfig) {
             match key {
                 "theme" => theme_idx = val.parse::<usize>().unwrap_or(0),
                 "minimize_to_tray" => minimize = val != "0",
+                "lang" => lang = Lang::from_code(val),
                 "ai_key" => ai.key = val.to_string(),
                 "ai_model" => {
                     if !val.is_empty() {
@@ -249,7 +253,7 @@ fn load_settings(dir: &Path) -> (usize, bool, crate::ai::AiConfig) {
             }
         }
     }
-    (theme_idx, minimize, ai)
+    (theme_idx, minimize, ai, lang)
 }
 
 fn build_tray() -> Option<TrayIcon> {
@@ -257,9 +261,9 @@ fn build_tray() -> Option<TrayIcon> {
     let (w, h) = img.dimensions();
     let icon = tray_icon::Icon::from_rgba(img.into_raw(), w, h).ok()?;
     let menu = Menu::new();
-    let open = MenuItem::with_id("open", "Ouvrir Velox", true, None);
+    let open = MenuItem::with_id("open", t("Open Velox"), true, None);
     let sep = PredefinedMenuItem::separator();
-    let quit = MenuItem::with_id("quit", "Éteindre Velox", true, None);
+    let quit = MenuItem::with_id("quit", t("Quit Velox"), true, None);
     menu.append(&open).ok()?;
     menu.append(&sep).ok()?;
     menu.append(&quit).ok()?;
@@ -278,9 +282,9 @@ impl VeloxApp {
 
         let db_path = resolve_db_path();
         let db_dir = db_path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
-        let db = Database::open(&db_path).expect("Impossible d'ouvrir launcher.db");
-
-        let (theme_idx, minimize_to_tray, ai_cfg) = load_settings(&db_dir);
+        let (theme_idx, minimize_to_tray, ai_cfg, lang) = load_settings(&db_dir);
+        i18n::set_lang(lang);
+        let db = Database::open(&db_path).unwrap_or_else(|e| panic!("{}: {e}", t("Could not open launcher.db")));
         let themes = Theme::all();
         let theme_idx = theme_idx.min(themes.len() - 1);
         let theme = themes[theme_idx].clone();
@@ -306,6 +310,7 @@ impl VeloxApp {
             theme,
             theme_idx,
             minimize_to_tray,
+            lang,
             games,
             cover_cache: CoverCache::new(),
             tracker,
@@ -339,9 +344,10 @@ impl VeloxApp {
 
     pub fn save_settings(&self) {
         let content = format!(
-            "theme={}\nminimize_to_tray={}\nai_key={}\nai_model={}\nai_url={}\n",
+            "theme={}\nminimize_to_tray={}\nlang={}\nai_key={}\nai_model={}\nai_url={}\n",
             self.theme_idx,
             if self.minimize_to_tray { 1 } else { 0 },
+            self.lang.code(),
             self.ai_key.trim(),
             self.ai_model.trim(),
             self.ai_url.trim()
@@ -357,7 +363,22 @@ impl VeloxApp {
             self.theme = themes[idx].clone();
             apply_style(ctx, &self.theme);
             self.save_settings();
-            self.toast(format!("Thème : {}", self.theme.name), false);
+            self.toast(ft("Theme: {}", &[self.theme.name.to_string()]), false);
+        }
+    }
+
+    pub fn set_language(&mut self, lang: Lang) {
+        if lang != self.lang {
+            self.lang = lang;
+            i18n::set_lang(lang);
+            self.save_settings();
+            // Rebuild the tray menu with the new language.
+            if let Some(tray) = self.tray.take() {
+                drop(tray);
+            }
+            self.tray = build_tray();
+            self.update_status.clear();
+            self.update_url = None;
         }
     }
 
@@ -402,7 +423,7 @@ impl VeloxApp {
         self.update_pending = true;
         self.update_error = false;
         self.update_url = None;
-        self.update_status = "Vérification en cours…".to_string();
+        self.update_status = t("Checking update…").to_string();
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let _ = tx.send(crate::update::check_latest());
@@ -418,16 +439,16 @@ impl VeloxApp {
                 self.update_rx = None;
                 self.update_pending = false;
                 if info.newer {
-                    self.update_status = format!("Nouvelle version disponible : {} (vous avez la {}).", info.latest, info.current);
+                    self.update_status = ft("New version available: {} (you have {}).", &[info.latest.clone(), info.current.clone()]);
                     self.update_url = Some(info.url);
                 } else {
-                    self.update_status = format!("Velox est à jour (version {}).", info.current);
+                    self.update_status = ft("Velox is up to date (version {}).", &[info.current.clone()]);
                 }
             }
             Ok(Err(e)) => {
                 self.update_rx = None;
                 self.update_pending = false;
-                self.update_status = format!("Vérification impossible : {}", e);
+                self.update_status = ft("Update check failed: {}", &[e]);
                 self.update_error = true;
             }
             Err(std::sync::mpsc::TryRecvError::Empty) => {
@@ -540,7 +561,7 @@ impl VeloxApp {
                 .find(|g| g.id == game_id)
                 .map(|g| g.name.clone())
                 .unwrap_or_default();
-            self.toast(format!("Session terminée : {}", name), false);
+            self.toast(ft("Session ended: {}", &[name]), false);
         }
         self.refresh_games();
     }
@@ -550,13 +571,13 @@ impl VeloxApp {
             return;
         };
         if self.running.contains(&game_id) {
-            self.toast("Ce jeu est déjà en cours.".to_string(), false);
+            self.toast(t("This game is already running.").to_string(), false);
             return;
         }
         let session_id = match self.db.start_session(game_id) {
             Ok(id) => id,
             Err(e) => {
-                self.toast(format!("Erreur base de données : {e}"), true);
+                self.toast(ft("Database error: {}", &[e.to_string()]), true);
                 return;
             }
         };
@@ -564,13 +585,13 @@ impl VeloxApp {
             Ok(_pid) => {
                 self.active_sessions.insert(game_id, session_id);
                 self.running.insert(game_id);
-                self.toast(format!("Lancement de {}…", game.name), false);
+                self.toast(ft("Launching {}…", &[game.name.clone()]), false);
                 // Step aside for the game: reduce Velox to the taskbar.
                 ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
             }
             Err(e) => {
                 let _ = self.db.end_session(session_id);
-                self.toast(format!("Échec : {}", e.replace('\n', " ")), true);
+                self.toast(ft("Failed: {}", &[e.replace('\n', " ")]), true);
             }
         }
         ctx.request_repaint();
@@ -768,7 +789,7 @@ impl VeloxApp {
             );
             tx = cr_col.right() + 10.0;
         }
-        let title = "Bibliothèque de jeux";
+        let title = t("Game library");
         let title_g = painter.layout_no_wrap(title.to_string(), f_bold(25.0), th.text);
         let ty = rect.center().y - title_g.size().y / 2.0;
         let title_w = title_g.size().x;
@@ -777,7 +798,7 @@ impl VeloxApp {
         // Count plaque
         let n = self.games.len();
         if n > 0 {
-            let text = format!("{} jeu{}", n, if n > 1 { "x" } else { "" });
+            let text = if n > 1 { ft("{} games", &[n.to_string()]) } else { ft("{} game", &[n.to_string()]) };
             let g = painter.layout_no_wrap(text, f_semi(13.5), th.text_dim);
             let pw = g.size().x + 20.0;
             let pr = Rect::from_min_size(
@@ -797,13 +818,13 @@ impl VeloxApp {
         );
         let mut h_ui = ui.new_child(UiBuilder::new().max_rect(right_rect).layout(Layout::right_to_left(Align::Center)));
         h_ui.spacing_mut().item_spacing.x = 8.0;
-        if icon_button(&mut h_ui, 38.0, Icon::Settings, &th, "Paramètres", false).clicked() {
+        if icon_button(&mut h_ui, 38.0, Icon::Settings, &th, t("Settings"), false).clicked() {
             self.settings_open = true;
         }
-        if icon_button(&mut h_ui, 38.0, Icon::Stats, &th, "Statistiques globales", false).clicked() {
+        if icon_button(&mut h_ui, 38.0, Icon::Stats, &th, t("Global statistics"), false).clicked() {
             self.open_global();
         }
-        if button(&mut h_ui, 132.0, 38.0, "+  AJOUTER", Btn::Primary, &th).clicked() {
+        if button(&mut h_ui, 132.0, 38.0, t("+  ADD"), Btn::Primary, &th).clicked() {
             self.open_add_dialog();
         }
 

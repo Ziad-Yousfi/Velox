@@ -103,44 +103,50 @@ pub fn fmt_duration(secs: i64) -> String {
 }
 
 const MONTHS_SHORT: [&str; 12] = [
-    "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
-    "déc.",
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-pub fn month_name_fr(month: u32) -> &'static str {
-    let full = [
-        "Janvier",
-        "Février",
-        "Mars",
-        "Avril",
-        "Mai",
-        "Juin",
-        "Juillet",
-        "Août",
-        "Septembre",
-        "Octobre",
-        "Novembre",
-        "Décembre",
-    ];
-    full.get(month.saturating_sub(1) as usize).copied().unwrap_or("")
+const MONTHS_FULL: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+pub fn month_name(month: u32) -> &'static str {
+    let key = MONTHS_FULL.get(month.saturating_sub(1) as usize).copied().unwrap_or("");
+    crate::i18n::t(key)
 }
 
 pub fn fmt_card_date(opt: &Option<String>) -> String {
     let Some(s) = opt else {
-        return "Jamais joué".to_string();
+        return crate::i18n::t("Never played").to_string();
     };
     match parse_dt(s) {
-        Some(dt) => format!("{:02} {}", dt.day(), MONTHS_SHORT[(dt.month() - 1) as usize]),
+        Some(dt) => format!("{:02} {}", dt.day(), crate::i18n::t(MONTHS_SHORT[(dt.month() - 1) as usize])),
         None => s.chars().take(10).collect(),
     }
 }
 
 pub fn fmt_last_played(opt: &Option<String>) -> String {
     let Some(s) = opt else {
-        return "Jamais joué".to_string();
+        return crate::i18n::t("Never played").to_string();
     };
     match parse_dt(s) {
-        Some(dt) => format!("{:02} {} {}", dt.day(), MONTHS_SHORT[(dt.month() - 1) as usize], dt.format("%H:%M")),
+        Some(dt) => format!(
+            "{:02} {} {}",
+            dt.day(),
+            crate::i18n::t(MONTHS_SHORT[(dt.month() - 1) as usize]),
+            dt.format("%H:%M")
+        ),
         None => s.chars().take(10).collect(),
     }
 }
@@ -148,7 +154,12 @@ pub fn fmt_last_played(opt: &Option<String>) -> String {
 pub fn fmt_day_label(date: &str) -> String {
     // date = "YYYY-MM-DD"
     match NaiveDate::parse_from_str(date, "%Y-%m-%d") {
-        Ok(d) => format!("{:02} {} {}", d.day(), MONTHS_SHORT[(d.month() - 1) as usize], d.year()),
+        Ok(d) => format!(
+            "{:02} {} {}",
+            d.day(),
+            crate::i18n::t(MONTHS_SHORT[(d.month() - 1) as usize]),
+            d.year()
+        ),
         Err(_) => date.to_string(),
     }
 }

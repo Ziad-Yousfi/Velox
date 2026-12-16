@@ -102,7 +102,7 @@ pub fn pretty_name(folder: &Path) -> String {
     let mut name = folder
         .file_name()
         .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "Jeu".to_string());
+        .unwrap_or_else(|| crate::i18n::t("Game").to_string());
     let lower = name.to_lowercase();
     for suffix in [
         "_win64", "_win32", "-win64", "-win32", "_release", "-release", "_game", "-game",

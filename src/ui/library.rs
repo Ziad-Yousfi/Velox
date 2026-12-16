@@ -6,6 +6,7 @@ use egui::{
 };
 
 use crate::app::{VeloxApp, CARD_H, CARD_W};
+use crate::i18n::{ft, t};
 use crate::models::*;
 use crate::theme::*;
 use crate::ui::widgets::*;
@@ -41,7 +42,7 @@ pub fn draw_title_bar(app: &mut VeloxApp, ui: &mut Ui, ctx: &Context) {
     painter.text(
         Pos2::new(tx + title_g.size().x + 10.0, bar.center().y + 6.0),
         Align2::LEFT_CENTER,
-        "·  CHRONIQUE DES JEUX",
+        t("GAME CHRONICLE"),
         f_semi(10.5),
         th.accent,
     );
@@ -65,11 +66,11 @@ pub fn draw_title_bar(app: &mut VeloxApp, ui: &mut Ui, ctx: &Context) {
     let mut close = false;
     let maxed = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
 
-    if icon_button(&mut b_ui, 32.0, Icon::Power, &th, "Éteindre Velox", true).clicked() {
+    if icon_button(&mut b_ui, 32.0, Icon::Power, &th, t("Quit Velox"), true).clicked() {
         shutdown = true;
     }
     b_ui.add_space(4.0);
-    if icon_button(&mut b_ui, 32.0, Icon::Minimize, &th, "Réduire", false).clicked() {
+    if icon_button(&mut b_ui, 32.0, Icon::Minimize, &th, t("Reduce"), false).clicked() {
         minimize = true;
     }
     if icon_button(
@@ -77,14 +78,14 @@ pub fn draw_title_bar(app: &mut VeloxApp, ui: &mut Ui, ctx: &Context) {
         32.0,
         if maxed { Icon::Restore } else { Icon::Maximize },
         &th,
-        "Agrandir / Restaurer",
+        t("Maximize / Restore"),
         false,
     )
     .clicked()
     {
         maximize = true;
     }
-    if icon_button(&mut b_ui, 32.0, Icon::Close, &th, "Fermer vers la barre système", false).clicked() {
+    if icon_button(&mut b_ui, 32.0, Icon::Close, &th, t("Close to system tray"), false).clicked() {
         close = true;
     }
 
@@ -140,14 +141,14 @@ pub fn draw_library(app: &mut VeloxApp, ui: &mut Ui, ctx: &Context) {
                 painter.text(
                     Pos2::new(c.x, c.y + 112.0),
                     Align2::CENTER_CENTER,
-                    "Aucun jeu ajouté",
+                    t("No games added"),
                     f_bold(26.0),
                     theme.text,
                 );
                 painter.text(
                     Pos2::new(c.x, c.y + 148.0),
                     Align2::CENTER_CENTER,
-                    "Cliquez sur « + AJOUTER » pour commencer !",
+                    t("Click “+ ADD” to start!"),
                     f_reg(17.0),
                     theme.text_dim,
                 );
@@ -243,7 +244,7 @@ fn draw_card(ui: &mut Ui, game: &Game, tex: Option<&TextureHandle>, th: &Theme, 
     ip.text(
         Pos2::new(info_rect.left() + 2.0, info_rect.center().y),
         Align2::LEFT_CENTER,
-        format!("Temps : {}", fmt_playtime(game.total_playtime_seconds)),
+        ft("Playtime: {}", &[fmt_playtime(game.total_playtime_seconds)]),
         f_semi(13.0),
         th.text_dim,
     );
@@ -262,13 +263,13 @@ fn draw_card(ui: &mut Ui, game: &Game, tex: Option<&TextureHandle>, th: &Theme, 
 
     let mut action = CardAction::None;
     let play_w = inner.width() - 32.0 * 2.0 - 16.0;
-    if play_button(&mut row_ui, play_w, 32.0, if running { "EN JEU" } else { "JOUER" }, running, th).clicked() {
+    if play_button(&mut row_ui, play_w, 32.0, if running { t("RUNNING") } else { t("PLAY") }, running, th).clicked() {
         action = CardAction::Play;
     }
-    if icon_button(&mut row_ui, 32.0, Icon::Stats, th, "Statistiques", false).clicked() {
+    if icon_button(&mut row_ui, 32.0, Icon::Stats, th, t("Statistics"), false).clicked() {
         action = CardAction::Stats;
     }
-    if icon_button(&mut row_ui, 32.0, Icon::Settings, th, "Paramètres / Modifier", false).clicked() {
+    if icon_button(&mut row_ui, 32.0, Icon::Settings, th, t("Settings / Edit"), false).clicked() {
         action = CardAction::Edit;
     }
     action

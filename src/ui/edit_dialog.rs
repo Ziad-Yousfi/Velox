@@ -1,6 +1,7 @@
 use egui::{Align, Align2, Color32, Context, Id, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2};
 
 use crate::app::VeloxApp;
+use crate::i18n::{ft, t};
 use crate::models::initials;
 use crate::theme::*;
 use crate::ui::widgets::*;
@@ -17,27 +18,27 @@ impl VeloxApp {
             let closed = modal_shell(
                 ctx,
                 "edit-confirm",
-                "SUPPRIMER LE JEU ?",
+                t("DELETE THIS GAME?"),
                 None,
                 Vec2::new(430.0, 200.0),
                 &th,
                 |ui| {
                     label_wrapped(
                         ui,
-                        &format!(
-                            "« {} » sera retiré de la bibliothèque Velox.\nLes fichiers de votre jeu ne seront pas affectés.",
-                            dlg.name
+                        &ft(
+                            "“{}” will be removed from the Velox library.\nYour game files will not be touched.",
+                            &[dlg.name.clone()],
                         ),
                         f_reg(15.0),
                         th.text_dim,
                     );
                     ui.add_space(16.0);
                     ui.horizontal(|ui| {
-                        if button(ui, 100.0, 34.0, "Annuler", Btn::Outline, &th).clicked() {
+                        if button(ui, 100.0, 34.0, t("Cancel"), Btn::Outline, &th).clicked() {
                             cancel = true;
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if button(ui, 130.0, 34.0, "Supprimer", Btn::DangerSolid, &th).clicked() {
+                            if button(ui, 130.0, 34.0, t("Delete"), Btn::DangerSolid, &th).clicked() {
                                 confirm = true;
                             }
                         });
@@ -46,7 +47,7 @@ impl VeloxApp {
             );
             if confirm {
                 if let Err(e) = self.db.delete_game(dlg.game_id) {
-                    self.toast(format!("Erreur suppression : {e}"), true);
+                    self.toast(ft("Delete error: {}", &[e.to_string()]), true);
                     self.edit_dialog = Some(dlg);
                     return;
                 }
@@ -57,7 +58,7 @@ impl VeloxApp {
                 }
                 self.cover_cache.invalidate(dlg.game_id);
                 self.refresh_games();
-                self.toast("Jeu supprimé de la bibliothèque.".to_string(), false);
+                self.toast(t("Game removed from the library.").to_string(), false);
                 return;
             }
             if closed || cancel {
@@ -75,7 +76,7 @@ impl VeloxApp {
         let window_closed = modal_shell(
             ctx,
             "edit-dialog",
-            "PARAMÈTRES DU JEU",
+            t("GAME SETTINGS"),
             None,
             Vec2::new(520.0, 620.0),
             &th,
@@ -83,19 +84,19 @@ impl VeloxApp {
                 ui.spacing_mut().item_spacing.y = 5.0;
                 let w = ui.available_width();
 
-                section_title(ui, "Nom du jeu", &th);
+                section_title(ui, t("Game name"), &th);
                 text_input(
                     ui,
                     Id::new("edit-name"),
                     &mut dlg.name,
-                    "Entrez le nom du jeu…",
+                    t("Enter the game name…"),
                     &th,
                     w,
                     dlg.error == "name",
                 );
 
                 ui.add_space(5.0);
-                section_title(ui, "Exécutable du jeu (.exe, .lnk)", &th);
+                section_title(ui, t("Game executable (.exe, .lnk)"), &th);
                 ui.horizontal(|ui| {
                     let bw = 114.0;
                     let iw = (ui.available_width() - bw - 8.0).max(100.0);
@@ -103,18 +104,18 @@ impl VeloxApp {
                         ui,
                         Id::new("edit-exe"),
                         &mut dlg.exe_path,
-                        "Chemin vers l'exécutable…",
+                        t("Path to the executable…"),
                         &th,
                         iw,
                         dlg.error == "exe",
                     );
-                    if button(ui, bw, 36.0, "Parcourir…", Btn::Outline, &th).clicked() {
+                    if button(ui, bw, 36.0, t("Browse…"), Btn::Outline, &th).clicked() {
                         let start = std::path::Path::new(dlg.exe_path.trim())
                             .parent()
                             .map(|p| p.to_path_buf());
                         let mut dialog = rfd::FileDialog::new()
-                            .set_title("Sélectionner l'exécutable du jeu")
-                            .add_filter("Exécutables", &["exe", "lnk", "bat", "cmd"]);
+                            .set_title(t("Select the game executable"))
+                            .add_filter(t("Executables"), &["exe", "lnk", "bat", "cmd"]);
                         if let Some(dir) = start {
                             if dir.exists() {
                                 dialog = dialog.set_directory(dir);
@@ -128,7 +129,7 @@ impl VeloxApp {
                 });
 
                 ui.add_space(6.0);
-                section_title(ui, "Photo de couverture (format 1:1)", &th);
+                section_title(ui, t("Cover image (1:1)"), &th);
                 ui.horizontal(|ui| {
                     let size = 116.0;
                     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
@@ -148,22 +149,22 @@ impl VeloxApp {
 
                     ui.vertical(|ui| {
                         ui.add_space(4.0);
-                        if button(ui, 170.0, 34.0, "Changer l'image…", Btn::Outline, &th).clicked() {
+                        if button(ui, 170.0, 34.0, t("Change image…"), Btn::Outline, &th).clicked() {
                             if let Some(path) = rfd::FileDialog::new()
-                                .set_title("Choisir une image carrée")
-                                .add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp"])
+                                .set_title(t("Select a square image"))
+                                .add_filter(t("Images"), &["png", "jpg", "jpeg", "webp", "bmp"])
                                 .pick_file()
                             {
                                 dlg.cover_path = Some(path.to_string_lossy().to_string());
                                 ctx.request_repaint();
                             }
                         }
-                        if button(ui, 170.0, 30.0, "Réinitialiser la photo", Btn::Ghost, &th).clicked() {
+                        if button(ui, 170.0, 30.0, t("Reset picture"), Btn::Ghost, &th).clicked() {
                             dlg.cover_path = None;
                             ctx.request_repaint();
                         }
                         ui.label(
-                            egui::RichText::new("PNG, JPG, WEBP, BMP\nCarré 1:1 recommandé")
+                            egui::RichText::new(t("PNG, JPG, WEBP, BMP\nSquare 1:1 recommended"))
                                 .font(f_reg(12.5))
                                 .color(th.text_dim),
                         );
@@ -173,12 +174,12 @@ impl VeloxApp {
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.label(
-                        egui::RichText::new(format!("Icône romaine : {}", crate::emblems::emblem_name(dlg.emblem)))
+                        egui::RichText::new(ft("Roman emblem: {}", &[crate::emblems::emblem_name(dlg.emblem).to_string()]))
                             .font(f_semi(13.5))
                             .color(th.text),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if button(ui, 92.0, 24.0, "Aléatoire", Btn::Outline, &th).clicked() {
+                        if button(ui, 92.0, 24.0, t("Random"), Btn::Outline, &th).clicked() {
                             dlg.emblem = crate::emblems::random_emblem();
                         }
                     });
@@ -187,7 +188,7 @@ impl VeloxApp {
 
                 if dlg.error == "empty" {
                     ui.label(
-                        egui::RichText::new("Le nom et l'exécutable sont obligatoires.")
+                        egui::RichText::new(t("The name and executable are required."))
                             .font(f_semi(13.5))
                             .color(th.danger),
                     );
@@ -210,14 +211,14 @@ impl VeloxApp {
                     p.text(
                         Pos2::new(danger_rect.left() + 14.0, danger_rect.top() + 10.0),
                         Align2::LEFT_TOP,
-                        "Supprimer le jeu",
+                        t("Delete game"),
                         f_bold(16.0),
                         th.danger,
                     );
                     p.text(
                         Pos2::new(danger_rect.left() + 14.0, danger_rect.top() + 32.0),
                         Align2::LEFT_TOP,
-                        "Retire ce jeu de la bibliothèque Velox.",
+                        t("Remove this game from the Velox library."),
                         f_reg(13.0),
                         th.text_dim,
                     );
@@ -227,17 +228,17 @@ impl VeloxApp {
                     Vec2::new(112.0, 32.0),
                 );
                 let mut del_ui = ui.new_child(UiBuilder::new().max_rect(del_rect));
-                if button(&mut del_ui, 112.0, 32.0, "Supprimer", Btn::Danger, &th).clicked() {
+                if button(&mut del_ui, 112.0, 32.0, t("Delete"), Btn::Danger, &th).clicked() {
                     dlg.confirm_delete = true;
                 }
 
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if button(ui, 100.0, 36.0, "Annuler", Btn::Outline, &th).clicked() {
+                    if button(ui, 100.0, 36.0, t("Cancel"), Btn::Outline, &th).clicked() {
                         clear_close = true;
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if button(ui, 140.0, 36.0, "Enregistrer", Btn::Primary, &th).clicked() {
+                        if button(ui, 140.0, 36.0, t("Save"), Btn::Primary, &th).clicked() {
                             let name = dlg.name.trim().to_string();
                             let exe = dlg.exe_path.trim().trim_matches('"').to_string();
                             if name.is_empty() {
@@ -265,7 +266,7 @@ impl VeloxApp {
             );
             self.cover_cache.invalidate(dlg.game_id);
             self.refresh_games();
-            self.toast(format!("« {} » mis à jour.", dlg.name.trim()), false);
+            self.toast(ft("“{}” updated.", &[dlg.name.trim().to_string()]), false);
             return;
         }
         if window_closed || clear_close {

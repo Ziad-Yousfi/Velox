@@ -2,6 +2,7 @@ use chrono::{Datelike, Local, NaiveDate};
 use egui::{Align, Align2, Color32, Context, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
 
 use crate::app::StatsState;
+use crate::i18n::{ft, t};
 use crate::models::*;
 use crate::theme::*;
 use crate::ui::widgets::*;
@@ -15,41 +16,41 @@ impl crate::app::VeloxApp {
         let close = modal_shell(
             ctx,
             "stats-dialog",
-            &format!("STATISTIQUES — {}", st.game_name),
+            &ft("STATISTICS — {}", &[st.game_name.clone()]),
             self.bust_tex.as_ref(),
             Vec2::new(900.0, 620.0),
             &th,
             |ui| {
                 ui.spacing_mut().item_spacing.y = 8.0;
                 draw_summary(ui, &st, &th);
-                tab_bar(ui, &["Playtime quotidien", "Calendrier"], &mut st.tab, &th);
+                tab_bar(ui, &[t("Daily playtime"), t("Calendar")], &mut st.tab, &th);
 
                 if st.tab == 0 {
-                    section_title(ui, "Temps de jeu par jour — 30 derniers jours", &th);
+                    section_title(ui, t("Playtime per day — last 30 days"), &th);
                     let data = crate::db::fill_days(&st.daily_map, 30);
                     draw_bar_chart(ui, &data, &th, 420.0);
                     ui.label(
-                        egui::RichText::new("Survolez une barre pour afficher le détail d'une journée.")
+                        egui::RichText::new(t("Hover a bar to show a day's details."))
                             .font(f_reg(13.5))
                             .color(th.text_dim),
                     );
                 } else {
                     let (ty, tm, _) = crate::app::now_date_parts();
                     ui.horizontal(|ui| {
-                        if icon_button(ui, 32.0, Icon::ChevronLeft, &th, "Mois précédent", false).clicked() {
+                        if icon_button(ui, 32.0, Icon::ChevronLeft, &th, t("Previous month"), false).clicked() {
                             st.change_month(db, -1);
                         }
                         ui.label(
-                            egui::RichText::new(format!("{} {}", month_name_fr(st.month), st.year))
+                            egui::RichText::new(format!("{} {}", month_name(st.month), st.year))
                                 .font(f_bold(21.0))
                                 .color(th.text),
                         );
-                        if icon_button(ui, 32.0, Icon::ChevronRight, &th, "Mois suivant", false).clicked() {
+                        if icon_button(ui, 32.0, Icon::ChevronRight, &th, t("Next month"), false).clicked() {
                             st.change_month(db, 1);
                         }
                         if st.year != ty || st.month as i32 != tm as i32 {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if button(ui, 112.0, 30.0, "Aujourd'hui", Btn::Outline, &th).clicked() {
+                                if button(ui, 112.0, 30.0, t("Today"), Btn::Outline, &th).clicked() {
                                     st.year = ty;
                                     st.month = tm;
                                     st.reload_month(db);
@@ -64,18 +65,18 @@ impl crate::app::VeloxApp {
                         format!(
                             "{} {} — {}",
                             day,
-                            month_name_fr(st.month).to_lowercase(),
+                            month_name(st.month),
                             fmt_playtime_short(secs)
                         )
                     } else if let Some(day) = st.selected_day {
                         format!(
                             "{} {} — {}",
                             day,
-                            month_name_fr(st.month).to_lowercase(),
+                            month_name(st.month),
                             fmt_playtime_short(*st.calendar.get(&day).unwrap_or(&0))
                         )
                     } else {
-                        "Cliquez sur un jour pour voir le détail des sessions.".to_string()
+                        t("Click a day to show the session details.").to_string()
                     };
                     ui.label(egui::RichText::new(info).font(f_semi(14.5)).color(th.accent));
 
@@ -83,9 +84,9 @@ impl crate::app::VeloxApp {
                         let date = format!("{:04}-{:02}-{:02}", st.year, st.month, day);
                         if st.day_sessions.is_empty() {
                             ui.label(
-                                egui::RichText::new(format!(
-                                    "Aucune session enregistrée le {}.",
-                                    fmt_day_label(&date)
+                                egui::RichText::new(ft(
+                                    "No session recorded on {}.",
+                                    &[fmt_day_label(&date)],
                                 ))
                                 .font(f_reg(14.0))
                                 .color(th.text_dim),
@@ -143,10 +144,10 @@ fn draw_summary(ui: &mut Ui, st: &StatsState, th: &Theme) {
     let avg = if st.session_count > 0 { st.total_playtime / st.session_count } else { 0 };
     let month_total: i64 = st.calendar.values().sum();
     let items = [
-        ("TEMPS TOTAL", fmt_playtime(st.total_playtime)),
-        ("SESSIONS", st.session_count.to_string()),
-        ("MOYENNE / SESSION", fmt_playtime_short(avg)),
-        ("CE MOIS", fmt_playtime_short(month_total)),
+        (t("TOTAL TIME"), fmt_playtime(st.total_playtime)),
+        (t("SESSIONS"), st.session_count.to_string()),
+        (t("AVERAGE / SESSION"), fmt_playtime_short(avg)),
+        (t("THIS MONTH"), fmt_playtime_short(month_total)),
     ];
     for (i, (label, value)) in items.iter().enumerate() {
         let x = rect.left() + 18.0 + i as f32 * 210.0;
@@ -183,7 +184,9 @@ fn draw_calendar(ui: &mut Ui, st: &mut StatsState, db: &crate::db::Database, th:
     let painter = ui.painter();
     glass_panel(painter, rect, 14, th.bg, th.border_hl, Some(th.highlight), None);
 
-    let day_names = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+    let day_names = [
+        t("Wd Sun"), t("Wd Mon"), t("Wd Tue"), t("Wd Wed"), t("Wd Thu"), t("Wd Fri"), t("Wd Sat"),
+    ];
     for (i, name) in day_names.iter().enumerate() {
         let x = rect.left() + pad + i as f32 * (cell_w + col_gap) + cell_w / 2.0;
         let col = if i == 0 || i == 6 { th.accent2 } else { th.text_dim };
@@ -295,7 +298,7 @@ pub fn draw_bar_chart(ui: &mut Ui, data: &[(String, i64)], th: &Theme, height: f
         painter.text(
             rect.center(),
             Align2::CENTER_CENTER,
-            "Aucune session enregistrée sur les 30 derniers jours",
+            t("No session recorded in the last 30 days"),
             f_semi(16.0),
             th.text_dim,
         );

@@ -69,7 +69,7 @@ fn trim_chars(s: &str, max: usize) -> String {
 /// Sends a chat completion request to an OpenAI-compatible endpoint and returns the reply text.
 pub fn chat_completion(cfg: &AiConfig, prompt: &str) -> Result<String, String> {
     if cfg.key.trim().is_empty() {
-        return Err("Aucune clé API configurée. Ajoutez-la dans Paramètres.".to_string());
+        return Err(crate::i18n::t("No API key configured. Add it in Settings.").to_string());
     }
     let url = if cfg.url.trim().is_empty() { DEFAULT_AI_URL } else { cfg.url.trim() };
     let model = if cfg.model.trim().is_empty() { DEFAULT_AI_MODEL } else { cfg.model.trim() };
@@ -84,18 +84,18 @@ pub fn chat_completion(cfg: &AiConfig, prompt: &str) -> Result<String, String> {
     });
     let resp = http_post_json(url, cfg.key.trim(), &body.to_string())?;
     let v: serde_json::Value = serde_json::from_str(&resp)
-        .map_err(|_| format!("Réponse invalide du service IA : {}", trim_chars(&resp, 200)))?;
+        .map_err(|_| crate::i18n::ft("Invalid AI service response: {}", &[trim_chars(&resp, 200)]))?;
     if let Some(err) = v.get("error") {
         let msg = err
             .get("message")
             .and_then(|m| m.as_str())
             .map(|s| s.to_string())
             .unwrap_or_else(|| err.to_string());
-        return Err(format!("Erreur du service IA : {}", trim_chars(&msg, 200)));
+        return Err(crate::i18n::ft("AI service error: {}", &[trim_chars(&msg, 200)]));
     }
     let content = v["choices"][0]["message"]["content"]
         .as_str()
-        .ok_or_else(|| "Réponse vide du service IA.".to_string())?;
+        .ok_or_else(|| crate::i18n::t("AI service returned an empty reply.").to_string())?;
     Ok(content.to_string())
 }
 
@@ -103,11 +103,11 @@ pub fn chat_completion(cfg: &AiConfig, prompt: &str) -> Result<String, String> {
 /// Returns (absolute exe path, suggested game name).
 pub fn find_launcher(cfg: &AiConfig, folder: &Path, folder_name: &str) -> Result<(String, String), String> {
     if !folder.is_dir() {
-        return Err("Dossier introuvable.".to_string());
+        return Err(crate::i18n::t("Folder not found.").to_string());
     }
     let candidates = collect_candidates(folder, 80);
     if candidates.is_empty() {
-        return Err("Aucun exécutable trouvé dans ce dossier.".to_string());
+        return Err(crate::i18n::t("No executable found in this folder.").to_string());
     }
     let rels: Vec<String> = candidates
         .iter()
@@ -173,9 +173,9 @@ pub fn find_launcher(cfg: &AiConfig, folder: &Path, folder_name: &str) -> Result
         }
     }
     let idx = chosen.ok_or_else(|| {
-        format!(
-            "L'IA n'a pas désigné de lanceur valide. Réponse : {}",
-            trim_chars(&content.replace('\n', " "), 140)
+        crate::i18n::ft(
+            "The AI did not pick a valid launcher. Reply: {}",
+            &[trim_chars(&content.replace('\n', " "), 140)],
         )
     })?;
     let name = if ai_name.is_empty() || ai_name.chars().count() > 60 {
@@ -192,7 +192,7 @@ fn parse_url(url: &str) -> Result<(String, u16, String, bool), String> {
     } else if let Some(r) = url.strip_prefix("http://") {
         (false, r)
     } else {
-        return Err("URL invalide : elle doit commencer par https:// ou http://".to_string());
+        return Err(crate::i18n::t("Invalid URL: it must start with https:// or http://").to_string());
     };
     let (hostport, path) = match rest.find('/') {
         Some(i) => (&rest[..i], &rest[i..]),
@@ -201,12 +201,12 @@ fn parse_url(url: &str) -> Result<(String, u16, String, bool), String> {
     let (host, port) = match hostport.rsplit_once(':') {
         Some((h, p)) if !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()) => (
             h.to_string(),
-            p.parse::<u16>().map_err(|_| "Port invalide dans l'URL.".to_string())?,
+            p.parse::<u16>().map_err(|_| crate::i18n::t("Invalid port in the URL.").to_string())?,
         ),
         _ => (hostport.to_string(), if secure { 443 } else { 80 }),
     };
     if host.is_empty() {
-        return Err("URL invalide : hôte manquant.".to_string());
+        return Err(crate::i18n::t("Invalid URL: missing host.").to_string());
     }
     Ok((host, port, path.to_string(), secure))
 }
@@ -228,14 +228,14 @@ pub fn http_post_json(url: &str, api_key: &str, body: &str) -> Result<String, St
             0,
         );
         if session.is_null() {
-            return Err("Impossible d'initialiser WinHTTP.".to_string());
+            return Err(crate::i18n::t("Could not initialize WinHTTP.").to_string());
         }
         WinHttpSetTimeouts(session, 15000, 15000, 30000, 60000);
 
         let connect = WinHttpConnect(session, to_wide(&host).as_ptr(), port, 0);
         if connect.is_null() {
             WinHttpCloseHandle(session);
-            return Err(format!("Connexion impossible au serveur « {} ».", host));
+            return Err(crate::i18n::ft("Could not connect to the server “{}”.", &[host.to_string()]));
         }
 
         let verb = to_wide("POST");
@@ -253,7 +253,7 @@ pub fn http_post_json(url: &str, api_key: &str, body: &str) -> Result<String, St
         if request.is_null() {
             WinHttpCloseHandle(connect);
             WinHttpCloseHandle(session);
-            return Err("Impossible de créer la requête HTTP.".to_string());
+            return Err(crate::i18n::t("Could not create the HTTP request.").to_string());
         }
 
         let headers = to_wide(&format!(
@@ -274,13 +274,13 @@ pub fn http_post_json(url: &str, api_key: &str, body: &str) -> Result<String, St
             WinHttpCloseHandle(request);
             WinHttpCloseHandle(connect);
             WinHttpCloseHandle(session);
-            return Err("Échec de l'envoi de la requête. Vérifiez la connexion Internet et l'URL de l'API.".to_string());
+            return Err(crate::i18n::t("Request failed. Check the Internet connection and the API URL.").to_string());
         }
         if WinHttpReceiveResponse(request, std::ptr::null_mut()) == 0 {
             WinHttpCloseHandle(request);
             WinHttpCloseHandle(connect);
             WinHttpCloseHandle(session);
-            return Err("Aucune réponse du service IA (délai dépassé ou serveur injoignable).".to_string());
+            return Err(crate::i18n::t("No response from the AI service (timeout or server unreachable).").to_string());
         }
 
         let mut status: u32 = 0;
@@ -319,7 +319,10 @@ pub fn http_post_json(url: &str, api_key: &str, body: &str) -> Result<String, St
         let text = String::from_utf8_lossy(&text).to_string();
         if status != 200 {
             let short = trim_chars(&text.replace('\n', " "), 240);
-            return Err(format!("Le service IA a refusé la requête (HTTP {}). {}", status, short));
+            return Err(crate::i18n::ft(
+                "The AI service rejected the request (HTTP {}). {}",
+                &[status.to_string(), short.to_string()],
+            ));
         }
         Ok(text)
     }
@@ -327,7 +330,7 @@ pub fn http_post_json(url: &str, api_key: &str, body: &str) -> Result<String, St
 
 #[cfg(not(windows))]
 pub fn http_post_json(_url: &str, _api_key: &str, _body: &str) -> Result<String, String> {
-    Err("L'appel à l'IA n'est disponible que sous Windows.".to_string())
+    Err(crate::i18n::t("The AI call only works on Windows.").to_string())
 }
 
 /// Minimal HTTPS/HTTP GET using the Windows WinHTTP library. Returns (status, body).
@@ -343,14 +346,14 @@ pub fn http_get(url: &str, headers: &str) -> Result<(u32, String), String> {
             0,
         );
         if session.is_null() {
-            return Err("Impossible d'initialiser WinHTTP.".to_string());
+            return Err(crate::i18n::t("Could not initialize WinHTTP.").to_string());
         }
         WinHttpSetTimeouts(session, 10000, 10000, 15000, 20000);
 
         let connect = WinHttpConnect(session, to_wide(&host).as_ptr(), port, 0);
         if connect.is_null() {
             WinHttpCloseHandle(session);
-            return Err(format!("Connexion impossible au serveur « {} ».", host));
+            return Err(crate::i18n::ft("Could not connect to the server “{}”.", &[host.to_string()]));
         }
 
         let verb = to_wide("GET");
@@ -368,7 +371,7 @@ pub fn http_get(url: &str, headers: &str) -> Result<(u32, String), String> {
         if request.is_null() {
             WinHttpCloseHandle(connect);
             WinHttpCloseHandle(session);
-            return Err("Impossible de créer la requête HTTP.".to_string());
+            return Err(crate::i18n::t("Could not create the HTTP request.").to_string());
         }
 
         let hdr = to_wide(headers);
@@ -376,13 +379,13 @@ pub fn http_get(url: &str, headers: &str) -> Result<(u32, String), String> {
             WinHttpCloseHandle(request);
             WinHttpCloseHandle(connect);
             WinHttpCloseHandle(session);
-            return Err("Échec de l'envoi de la requête. Vérifiez la connexion Internet.".to_string());
+            return Err(crate::i18n::t("Request failed. Check the Internet connection.").to_string());
         }
         if WinHttpReceiveResponse(request, std::ptr::null_mut()) == 0 {
             WinHttpCloseHandle(request);
             WinHttpCloseHandle(connect);
             WinHttpCloseHandle(session);
-            return Err("Aucune réponse du serveur (délai dépassé ou serveur injoignable).".to_string());
+            return Err(crate::i18n::t("No response from the server (timeout or server unreachable).").to_string());
         }
 
         let mut status: u32 = 0;
@@ -423,7 +426,7 @@ pub fn http_get(url: &str, headers: &str) -> Result<(u32, String), String> {
 
 #[cfg(not(windows))]
 pub fn http_get(_url: &str, _headers: &str) -> Result<(u32, String), String> {
-    Err("Requête réseau indisponible sur cette plateforme.".to_string())
+    Err(crate::i18n::t("Network request not available on this platform.").to_string())
 }
 
 /// Opens a URL in the default browser.

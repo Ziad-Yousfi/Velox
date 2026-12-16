@@ -1,61 +1,44 @@
-# Velox 2.0.0 — Release Notes
+# Velox 2.2.0 — Release Notes
 
 **Release date:** December 16, 2026
 
-Velox 2.0.0 is a complete rewrite of the launcher in Rust. It is now one small executable, with no Python and no installer runtime. Your game list and playtime history stay compatible with the previous version.
+Velox 2.2.0 adds four languages, an update check in the settings, and fixes for the window coming back from the tray, the window position at start and game deletion.
 
 ---
 
-## Highlights
+## What's new
 
-### Full Rust rewrite
-- One native executable (`Velox.exe`, about 9.6 MB). No Python, no PyQt6.
-- Lower memory use and a faster start: the window opens in under one second.
-- Single-instance logic is faster: starting Velox a second time brings the existing window back in under 0.1 second.
+### Four languages
+- The interface is now in English by default.
+- Choose the language in **Settings**: **English**, **Français**, **العربية** or **Español**.
+- The choice is saved in `velox.cfg` and applies to the whole interface: library, add window, edit window, statistics, settings, messages and the tray menu.
+- Arabic text uses a built-in Arabic font (Noto Naskh Arabic). Letters are joined and read right to left, inside a layout that stays left to right.
 
-### New Roman interface
-- White marble background with black ink outlines, Pompeian red and antique gold accents.
-- Fonts: Marcellus for titles and EB Garamond for body text, both built into the file.
-- Marble bust and Ionic column illustrations, placed next to the statistics and library titles.
-- New Velox icon: a Roman bust with a winged helmet, gold kintsugi cracks and a cyan visor. It is the icon of the executable, the window and the tray.
+### Update check in settings
+- New **Check for updates** button in **Settings**.
+- Velox asks GitHub for the latest published release and compares it with your version.
+- If you are up to date, Velox shows your current version.
+- If a newer version exists, Velox shows its number and an **Open** button that opens the release page in your browser.
+- The check runs in the background and does not block the window. It runs only when you click the button.
 
-### Three themes
-- **Marbre Blanc** (default)
-- **Parchemin**
-- **Nuit & Or**
+---
 
-### 30 Roman emblems
-- Every new game without a cover image gets a random Roman emblem (column, crown, torch, mask, helmet, temple, sword, lyre and more).
-- You can change the emblem in the edit window with a 10 × 3 picker or the **Aléatoire** button.
-- Existing games get an emblem automatically on first start.
+## Fixes
 
-### AI launcher search (optional)
-- New **IA (clé API)** tab in the add window.
-- Choose a game folder. Velox sends the list of executables to an AI and it picks the real launcher.
-- Works with any OpenAI-compatible API: OpenAI, OpenRouter, Groq, Mistral, DeepSeek and others.
-- Set your API key, model and API URL in **Paramètres**. They are stored in `velox.cfg`.
-- No API key is included with Velox. The app does not use the AI unless you ask for it.
+### Window restore from tray and shortcut
+- Fixed: Velox sometimes did not show its window when you clicked the tray icon, the **Open Velox** menu item or the desktop shortcut while Velox was already running.
+- Velox now asks Windows directly to restore, show and focus its window. This works when the window is hidden in the notification area, reduced to the taskbar, or behind another window.
 
-### Installer
-- New `Velox-Setup.exe`: per-user install, no administrator rights needed.
-- Creates Desktop and Start Menu shortcuts and an entry in Installed Apps.
-- Uninstall keeps `launcher.db` and `velox.cfg` so your data is not lost.
-- You can still download and run `Velox.exe` alone if you prefer.
+### Window centered on start
+- The window now opens in the center of the screen work area. Velox accounts for the taskbar and display scaling.
 
-### Game library and tracking
-- Card grid that adapts to the window size, with cover image or emblem, total playtime and last played date.
-- Add games by folder scan or manually, edit name, executable, cover and emblem, delete with confirmation.
-- Launch games from Velox. Playtime is tracked through the game process and its child processes, until the game fully closes.
-- Games that need administrator rights are launched through Windows UAC.
-- Shortcuts (`.lnk`, `.bat`, `.cmd`) are supported.
+### Game deletion
+- Fixed: games could be refused deletion or the confirmation dialog closed before you answered.
+- The confirmation now waits for **Delete**, **Cancel** or the close button.
+- If deletion fails, Velox shows the error in a message at the bottom of the window.
 
-### Statistics
-- Per game: total time, sessions, average session, month total, 30-day bar chart, monthly calendar heatmap with 5 levels and session details for each day.
-- Global: playtime comparison chart per game, key figures (total time, games, sessions, average, favourite game), 30-day combined activity chart and time breakdown per game.
-
-### Tray and settings
-- Closing the window can hide Velox in the notification area. Left click restores it; the menu has **Ouvrir Velox** and **Éteindre Velox**.
-- Settings: theme, minimize to tray, AI key/model/URL.
+### Launching a game
+- Velox now reduces itself to the taskbar when a game starts, so the game window is not covered.
 
 ---
 
@@ -63,36 +46,39 @@ Velox 2.0.0 is a complete rewrite of the launcher in Rust. It is now one small e
 
 | File | Size | Description |
 | --- | --- | --- |
-| `Velox-Setup.exe` | 6.9 MB | Installer (recommended) |
-| `Velox.exe` | 9.6 MB | Portable executable |
+| `Velox-Setup.exe` | 6.7 MB | Installer (recommended) |
+| `Velox.exe` | 9.5 MB | Portable executable |
 
 SHA-256:
 
 ```
-d452f393e19641ccf47948b90cd733eec45103891b77afd8251a1e5b5ac745e8  Velox-Setup.exe
-d56353dd29a3d6489b1bb6b61043aa43e5e94a2a8bff28ab706df238d781da61  Velox.exe
+fdab9cebd0dcf27721057fc2105e86cd1a05e923bedf21feb7a809a595169b8f  Velox-Setup.exe
+ca8b19393c383638fcecf53c20cf90606202d4f85e27bd772c43b2b02ee35389  Velox.exe
 ```
 
 ---
 
-## Upgrade from 1.0.0
+## Upgrade from 2.0.0
 
-- Keep your `launcher.db` file next to `Velox.exe` (or let the installer use your existing data folder). Velox updates the database on first start and keeps all games and sessions.
-- The old Python files are no longer needed. Delete `gaming-launcher/` if you still have it.
+- Run `Velox-Setup.exe` or replace your `Velox.exe` file.
+- Your games, playtime history and settings stay as they are. `launcher.db` and `velox.cfg` are kept.
+- Velox speaks English by default after the update. Set your language again in **Settings** if you want French or another language.
+- The AI launcher search and its API key work the same way.
 
 ---
 
 ## Requirements
 
 - Windows 10 or Windows 11 (64-bit).
-- Internet access only for the optional AI launcher search.
+- Internet access for the update check (only when you click the button) and for the optional AI launcher search.
 
 ---
 
 ## Known limits
 
-- The interface is in French.
-- AI launcher search needs your own API key and a compatible service. Results depend on the model and the files in the folder.
+- The interface is left to right in all languages, including Arabic. Arabic letters are correct but buttons and headings are not mirrored.
+- The update check reads the latest GitHub release. It does not download or install the update for you.
+- AI launcher search needs your own API key and a compatible service.
 
 ---
 
