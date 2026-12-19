@@ -485,7 +485,7 @@ fn draw_emblem(painter: &Painter, c: Pos2, r: f32, idx: usize, th: &Theme, bg: C
 }
 
 /// Placeholder cover: Roman plaque with a medallion emblem and the game initials.
-pub fn draw_emblem_cover(painter: &Painter, rect: Rect, emblem: i64, initials: &str, th: &Theme, emblem_tex: Option<&EmblemTex>) {
+pub fn draw_emblem_cover(painter: &Painter, rect: Rect, emblem: i64, _initials: &str, th: &Theme, emblem_tex: Option<&EmblemTex>) {
     let idx = emblem.rem_euclid(EMBLEM_COUNT as i64) as usize;
     if let Some(tex) = emblem_tex {
         let bg = th.raised;
@@ -506,22 +506,6 @@ pub fn draw_emblem_cover(painter: &Painter, rect: Rect, emblem: i64, initials: &
             Color32::WHITE,
         );
 
-        // Initials plaque
-        if !initials.is_empty() {
-            let fs = (rect.width().min(rect.height()) * 0.10).clamp(11.0, 18.0);
-            let g = painter.layout_no_wrap(initials.to_string(), f_bold(fs), th.text_dim);
-            let iy = rect.bottom() - 25.0;
-            let half = g.size().x / 2.0 + 12.0;
-            painter.line_segment(
-                [Pos2::new(rect.center().x - half, iy), Pos2::new(rect.center().x - g.size().x / 2.0 - 4.0, iy)],
-                Stroke::new(1.2, glass(th.border, 130)),
-            );
-            painter.line_segment(
-                [Pos2::new(rect.center().x + g.size().x / 2.0 + 4.0, iy), Pos2::new(rect.center().x + half, iy)],
-                Stroke::new(1.2, glass(th.border, 130)),
-            );
-            painter.galley(Pos2::new(rect.center().x - g.size().x / 2.0, iy - g.size().y / 2.0), g, th.text_dim);
-        }
         return;
     }
 
@@ -551,22 +535,6 @@ pub fn draw_emblem_cover(painter: &Painter, rect: Rect, emblem: i64, initials: &
     // Vector emblem fallback (used only if the image could not be loaded).
     draw_emblem(painter, center, rad * 0.60, idx, th, th.surface);
 
-    // Initials plaque
-    if !initials.is_empty() {
-        let fs = (min_side * 0.10).clamp(11.0, 18.0);
-        let g = painter.layout_no_wrap(initials.to_string(), f_bold(fs), th.text_dim);
-        let iy = rect.bottom() - 25.0;
-        let half = g.size().x / 2.0 + 12.0;
-        painter.line_segment(
-            [Pos2::new(rect.center().x - half, iy), Pos2::new(rect.center().x - g.size().x / 2.0 - 4.0, iy)],
-            Stroke::new(1.2, glass(th.border, 130)),
-        );
-        painter.line_segment(
-            [Pos2::new(rect.center().x + g.size().x / 2.0 + 4.0, iy), Pos2::new(rect.center().x + half, iy)],
-            Stroke::new(1.2, glass(th.border, 130)),
-        );
-        painter.galley(Pos2::new(rect.center().x - g.size().x / 2.0, iy - g.size().y / 2.0), g, th.text_dim);
-    }
 }
 
 /// Small square grid-picker cell used in dialogs.

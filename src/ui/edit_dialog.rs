@@ -70,7 +70,32 @@ impl VeloxApp {
             return;
         }
 
-        let preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
+        let mut preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
+        // Poll a pending real-icon download.
+        let rx_opt = dlg.icon_rx.take();
+        if let Some(rx) = rx_opt {
+            match rx.try_recv() {
+                Ok(Ok(path)) => {
+                    dlg.cover_path = Some(path);
+                    preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
+                    dlg.icon_status = t("Icon downloaded.").to_string();
+                    dlg.icon_pending = false;
+                }
+                Ok(Err(e)) => {
+                    dlg.icon_status = e;
+                    dlg.icon_pending = false;
+                    dlg.use_real_icon = false;
+                    dlg.cover_path = None;
+                    preview = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    dlg.icon_rx = Some(rx);
+                }
+                Err(_) => {
+                    dlg.icon_pending = false;
+                }
+            }
+        }
         let emblem_tex = self.emblem_cache.texture(ctx, dlg.emblem);
         let emblem_thumbs: Vec<Option<EmblemTex>> = (0..EMBLEM_COUNT)
             .map(|i| self.emblem_cache.texture(ctx, i as i64))
@@ -86,6 +111,7 @@ impl VeloxApp {
             Vec2::new(520.0, 620.0),
             &th,
             |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 5.0;
                 let w = ui.available_width();
 
@@ -177,6 +203,53 @@ impl VeloxApp {
                 });
 
                 ui.add_space(4.0);
+                // Option: fetch the real game icon from the Internet.
+                ui.horizontal(|ui| {
+                    let mut on = dlg.use_real_icon;
+                    let resp = toggle(ui, &mut on, &th);
+                    if resp.clicked() {
+                        if on {
+                            dlg.use_real_icon = true;
+                            // Download automatically with one click if no real icon yet.
+                            if dlg.cover_path.as_ref().map(|p| !p.contains("game_icons")).unwrap_or(true) && !dlg.icon_pending {
+                                dlg.icon_pending = true;
+                                dlg.icon_status = t("Downloading icon…").to_string();
+                                let (tx, rx) = std::sync::mpsc::channel();
+                                let db_dir = self.db_dir.clone();
+                                let gid = dlg.game_id;
+                                let name = dlg.name.clone();
+                                std::thread::spawn(move || {
+                                    let _ = tx.send(fetch_real_game_icon(&db_dir, gid, &name));
+                                });
+                                dlg.icon_rx = Some(rx);
+                            }
+                        } else {
+                            dlg.use_real_icon = false;
+                            dlg.cover_path = None;
+                            preview = None;
+                            dlg.icon_status.clear();
+                            dlg.icon_pending = false;
+                            dlg.icon_rx = None;
+                        }
+                    }
+                    ui.label(
+                        egui::RichText::new(t("Use the real game icon from the Internet"))
+                            .font(f_semi(13.5))
+                            .color(th.text),
+                    );
+                    if dlg.icon_pending {
+                        ui.label(egui::RichText::new(t("Downloading…")).font(f_reg(12.5)).color(th.text_dim));
+                    }
+                });
+                if !dlg.icon_status.is_empty() {
+                    ui.label(
+                        egui::RichText::new(&dlg.icon_status)
+                            .font(f_reg(12.5))
+                            .color(if dlg.icon_status == t("Icon downloaded.") { th.accent } else { th.danger }),
+                    );
+                }
+
+                ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.label(
                         egui::RichText::new(ft("Roman emblem: {}", &[crate::emblems::emblem_name(dlg.emblem).to_string()]))
@@ -258,6 +331,7 @@ impl VeloxApp {
                         }
                     });
                 });
+                });
             },
         );
 
@@ -279,4 +353,52 @@ impl VeloxApp {
         }
         self.edit_dialog = Some(dlg);
     }
+}
+
+fn url_encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else if b == b' ' {
+            out.push_str("%20");
+        } else {
+            out.push_str(&format!("%{:02X}", b));
+        }
+    }
+    out
+}
+
+fn fetch_real_game_icon(db_dir: &std::path::Path, game_id: i64, name: &str) -> Result<String, String> {
+    let term = if name.trim().is_empty() { "game" } else { name.trim() };
+    let url = format!(
+        "https://store.steampowered.com/api/storesearch/?term={}&l=english&cc=US",
+        url_encode(term)
+    );
+    let (status, body) = crate::ai::http_get(&url, "")?;
+    if status != 200 {
+        return Err(crate::i18n::ft("Icon search failed (HTTP {}).", &[status.to_string()]));
+    }
+    let v: serde_json::Value = serde_json::from_str(&body)
+        .map_err(|_| crate::i18n::t("Invalid search response.").to_string())?;
+    let img_url = v
+        .get("items")
+        .and_then(|i| i.as_array())
+        .and_then(|a| a.first())
+        .and_then(|i| i.get("tiny_image"))
+        .and_then(|u| u.as_str())
+        .ok_or_else(|| crate::i18n::t("No icon found for this game.").to_string())?;
+
+    let bytes = crate::ai::http_get_bytes(img_url)?;
+    let dir = db_dir.join("game_icons");
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| crate::i18n::ft("Could not create the icon folder: {}", &[e.to_string()]))?;
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let path = dir.join(format!("game_{}_{}.png", game_id, ts));
+    std::fs::write(&path, bytes)
+        .map_err(|e| crate::i18n::ft("Could not save the icon: {}", &[e.to_string()]))?;
+    Ok(path.to_string_lossy().to_string())
 }

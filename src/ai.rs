@@ -453,3 +453,105 @@ pub fn open_url(url: &str) -> bool {
         false
     }
 }
+
+/// Minimal HTTPS/HTTP GET that returns the raw response body bytes.
+#[cfg(windows)]
+pub fn http_get_bytes(url: &str) -> Result<Vec<u8>, String> {
+    let (host, port, path, secure) = parse_url(url)?;
+    unsafe {
+        let session = WinHttpOpen(
+            to_wide("Velox").as_ptr(),
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+            std::ptr::null(),
+            std::ptr::null(),
+            0,
+        );
+        if session.is_null() {
+            return Err(crate::i18n::t("Could not initialize WinHTTP.").to_string());
+        }
+        WinHttpSetTimeouts(session, 10000, 10000, 15000, 20000);
+
+        let connect = WinHttpConnect(session, to_wide(&host).as_ptr(), port, 0);
+        if connect.is_null() {
+            WinHttpCloseHandle(session);
+            return Err(crate::i18n::ft("Could not connect to the server “{}”.", &[host.to_string()]));
+        }
+
+        let verb = to_wide("GET");
+        let obj = to_wide(&path);
+        let flags: u32 = if secure { WINHTTP_FLAG_SECURE } else { 0 };
+        let request = WinHttpOpenRequest(
+            connect,
+            verb.as_ptr(),
+            obj.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+            flags,
+        );
+        if request.is_null() {
+            WinHttpCloseHandle(connect);
+            WinHttpCloseHandle(session);
+            return Err(crate::i18n::t("Could not create the HTTP request.").to_string());
+        }
+
+        if WinHttpSendRequest(request, std::ptr::null(), 0, std::ptr::null(), 0, 0, 0) == 0 {
+            WinHttpCloseHandle(request);
+            WinHttpCloseHandle(connect);
+            WinHttpCloseHandle(session);
+            return Err(crate::i18n::t("Request failed. Check the Internet connection.").to_string());
+        }
+        if WinHttpReceiveResponse(request, std::ptr::null_mut()) == 0 {
+            WinHttpCloseHandle(request);
+            WinHttpCloseHandle(connect);
+            WinHttpCloseHandle(session);
+            return Err(crate::i18n::t("No response from the server (timeout or server unreachable).").to_string());
+        }
+
+        let mut status: u32 = 0;
+        let mut size: u32 = 4;
+        WinHttpQueryHeaders(
+            request,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            std::ptr::null(),
+            &mut status as *mut u32 as *mut core::ffi::c_void,
+            &mut size,
+            std::ptr::null_mut(),
+        );
+
+        let mut data: Vec<u8> = Vec::new();
+        let mut buf = [0u8; 8192];
+        loop {
+            let mut read: u32 = 0;
+            let ok = WinHttpReadData(
+                request,
+                buf.as_mut_ptr() as *mut core::ffi::c_void,
+                buf.len() as u32,
+                &mut read,
+            );
+            if ok == 0 || read == 0 {
+                break;
+            }
+            data.extend_from_slice(&buf[..read as usize]);
+            if data.len() > 5_000_000 {
+                break;
+            }
+        }
+        WinHttpCloseHandle(request);
+        WinHttpCloseHandle(connect);
+        WinHttpCloseHandle(session);
+
+        if status != 200 {
+            return Err(crate::i18n::ft("Server returned HTTP {}.", &[status.to_string()]));
+        }
+        if data.is_empty() {
+            return Err(crate::i18n::t("Empty response.").to_string());
+        }
+        Ok(data)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn http_get_bytes(_url: &str) -> Result<Vec<u8>, String> {
+    Err(crate::i18n::t("Network request not available on this platform.").to_string())
+}
