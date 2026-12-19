@@ -1,14 +1,93 @@
-use egui::{Align2, Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2};
+use std::collections::HashMap;
+
+use egui::{Align2, ColorImage, Color32, Context, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2};
+
+use crate::emblem_bytes::EMBLEM_PNGS;
 
 use crate::theme::*;
 
-pub const EMBLEM_COUNT: usize = 30;
+#[derive(Clone)]
+pub struct EmblemTex {
+    pub handle: TextureHandle,
+    pub size: [usize; 2],
+}
 
-pub const EMBLEM_NAMES: [&str; EMBLEM_COUNT] = [
-    "Eagle", "Helmet", "Glaive", "Shield", "Laurel", "Column", "Temple", "Amphora", "Lyre", "Crown",
-    "Wolf", "Lion", "Horse", "Galley", "Lightning", "Trident", "Crescent", "Sun", "Star", "Mask",
-    "Dice", "Scroll", "Key", "Denarius", "Hourglass", "Torch", "Owl", "Serpent", "Boar", "Colosseum",
+pub fn load_emblem_texture(ctx: &Context, bytes: &[u8]) -> Option<EmblemTex> {
+    let img = image::load_from_memory(bytes).ok()?;
+    let (w, h) = (img.width(), img.height());
+    let rgba = img.to_rgba8();
+    let color_image = ColorImage::from_rgba_unmultiplied([w as usize, h as usize], rgba.as_raw());
+    Some(EmblemTex {
+        handle: ctx.load_texture("velox-emblem", color_image, TextureOptions::LINEAR),
+        size: [w as usize, h as usize],
+    })
+}
+
+pub const EMBLEM_COUNT: usize = 60;
+
+pub const EMBLEM_NAMES: [&str; 60] = [
+    "Gladius",
+    "Scutum Bouclier",
+    "Casque Centurion",
+    "Armure Lorica",
+    "Amphore",
+    "Colonne",
+    "Couronne Laurier",
+    "Aigle Aquila",
+    "Caligae Sandale",
+    "Piece Aureus",
+    "Tablette Cire",
+    "Lampe Huile",
+    "Mosaique",
+    "Colisee",
+    "Aqueduc",
+    "Char Romain",
+    "Pilum Lance",
+    "Toge",
+    "Fibule",
+    "Gobelet",
+    "Buste Cesar",
+    "Rouleau Papyrus",
+    "Cle Romaine",
+    "Balance",
+    "Torche",
+    "Raisin Olive",
+    "Temple Romain",
+    "Trident",
+    "Baliste",
+    "Banniere Spqr",
+    "Cruche Amphore",
+    "Casque Romain",
+    "Cape Rouge",
+    "Arc Triomphe",
+    "Branche Olivier",
+    "Navire Galere",
+    "Fontaine",
+    "Lion Statue",
+    "Encensoir",
+    "Mosaique Dauphin",
+    "Tambours",
+    "Bourse Pieces",
+    "Masque Theatre",
+    "Scene Theatre",
+    "Brasero",
+    "Sarcophage",
+    "Plume Encrier",
+    "Coupe Cratere",
+    "Filet Peche",
+    "Ancre",
+    "Balance Pesee",
+    "Vase Raisin",
+    "Poignard Pugio",
+    "Corne Abondance",
+    "Etendard Romain",
+    "Stele Relief",
+    "Bouclier Scutum2",
+    "Casque Gladiateur",
+    "Echelle",
+    "Amphore Peinte",
 ];
+
 
 pub fn emblem_name(emblem: i64) -> &'static str {
     crate::i18n::t(EMBLEM_NAMES[emblem.rem_euclid(EMBLEM_COUNT as i64) as usize])
@@ -406,8 +485,46 @@ fn draw_emblem(painter: &Painter, c: Pos2, r: f32, idx: usize, th: &Theme, bg: C
 }
 
 /// Placeholder cover: Roman plaque with a medallion emblem and the game initials.
-pub fn draw_emblem_cover(painter: &Painter, rect: Rect, emblem: i64, initials: &str, th: &Theme) {
+pub fn draw_emblem_cover(painter: &Painter, rect: Rect, emblem: i64, initials: &str, th: &Theme, emblem_tex: Option<&EmblemTex>) {
     let idx = emblem.rem_euclid(EMBLEM_COUNT as i64) as usize;
+    if let Some(tex) = emblem_tex {
+        let bg = th.raised;
+        painter.rect_filled(rect, cr(4), bg);
+        painter.rect_stroke(rect.shrink(1.5), cr(3), Stroke::new(1.6, th.border), StrokeKind::Inside);
+        painter.rect_stroke(rect.shrink(7.0), cr(2), Stroke::new(1.0, glass(th.border, 110)), StrokeKind::Inside);
+
+        let max_side = rect.width().min(rect.height()) * 0.72;
+        let (iw, ih) = (tex.size[0].max(1) as f32, tex.size[1].max(1) as f32);
+        let scale = max_side / iw.max(ih);
+        let w = (iw * scale).max(1.0);
+        let h = (ih * scale).max(1.0);
+        let img_rect = Rect::from_center_size(rect.center(), Vec2::new(w, h));
+        painter.image(
+            tex.handle.id(),
+            img_rect,
+            Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)),
+            Color32::WHITE,
+        );
+
+        // Initials plaque
+        if !initials.is_empty() {
+            let fs = (rect.width().min(rect.height()) * 0.10).clamp(11.0, 18.0);
+            let g = painter.layout_no_wrap(initials.to_string(), f_bold(fs), th.text_dim);
+            let iy = rect.bottom() - 25.0;
+            let half = g.size().x / 2.0 + 12.0;
+            painter.line_segment(
+                [Pos2::new(rect.center().x - half, iy), Pos2::new(rect.center().x - g.size().x / 2.0 - 4.0, iy)],
+                Stroke::new(1.2, glass(th.border, 130)),
+            );
+            painter.line_segment(
+                [Pos2::new(rect.center().x + g.size().x / 2.0 + 4.0, iy), Pos2::new(rect.center().x + half, iy)],
+                Stroke::new(1.2, glass(th.border, 130)),
+            );
+            painter.galley(Pos2::new(rect.center().x - g.size().x / 2.0, iy - g.size().y / 2.0), g, th.text_dim);
+        }
+        return;
+    }
+
     let bg = th.raised;
     painter.rect_filled(rect, cr(4), bg);
 
@@ -431,6 +548,7 @@ pub fn draw_emblem_cover(painter: &Painter, rect: Rect, emblem: i64, initials: &
         painter.circle_filled(p, 1.6, th.border);
     }
 
+    // Vector emblem fallback (used only if the image could not be loaded).
     draw_emblem(painter, center, rad * 0.60, idx, th, th.surface);
 
     // Initials plaque
@@ -452,12 +570,53 @@ pub fn draw_emblem_cover(painter: &Painter, rect: Rect, emblem: i64, initials: &
 }
 
 /// Small square grid-picker cell used in dialogs.
-pub fn draw_emblem_thumb(painter: &Painter, rect: Rect, idx: usize, th: &Theme, selected: bool) {
+/// Small square grid-picker cell used in dialogs.
+pub fn draw_emblem_thumb(painter: &Painter, rect: Rect, idx: usize, th: &Theme, selected: bool, emblem_tex: Option<&EmblemTex>) {
     let bg = if selected { th.surface_strong } else { th.raised };
     painter.rect_filled(rect, cr(4), bg);
     let border = if selected { th.accent } else { th.border };
     painter.rect_stroke(rect, cr(4), Stroke::new(if selected { 2.0 } else { 1.2 }, border), StrokeKind::Inside);
+    if let Some(tex) = emblem_tex {
+        let max_side = rect.width().min(rect.height()) * 0.78;
+        let (iw, ih) = (tex.size[0].max(1) as f32, tex.size[1].max(1) as f32);
+        let scale = max_side / iw.max(ih);
+        let w = (iw * scale).max(1.0);
+        let h = (ih * scale).max(1.0);
+        let img_rect = Rect::from_center_size(rect.center(), Vec2::new(w, h));
+        painter.image(
+            tex.handle.id(),
+            img_rect,
+            Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)),
+            Color32::WHITE,
+        );
+        return;
+    }
     let c = rect.center();
     let r = rect.width().min(rect.height()) * 0.33;
     draw_emblem(painter, c, r, idx, th, bg);
+}
+
+pub struct EmblemCache {
+    textures: HashMap<usize, Option<EmblemTex>>,
+}
+
+impl EmblemCache {
+    pub fn new() -> Self {
+        Self { textures: HashMap::new() }
+    }
+
+    pub fn texture(&mut self, ctx: &Context, emblem: i64) -> Option<EmblemTex> {
+        let idx = emblem.rem_euclid(EMBLEM_COUNT as i64) as usize;
+        if let Some(v) = self.textures.get(&idx) {
+            return v.clone();
+        }
+        let bytes = EMBLEM_PNGS.get(idx).copied().unwrap_or(&[] as &[u8]);
+        let tex = if bytes.is_empty() {
+            None
+        } else {
+            load_emblem_texture(ctx, bytes)
+        };
+        self.textures.insert(idx, tex.clone());
+        tex
+    }
 }

@@ -6,6 +6,7 @@ use egui::{
 };
 
 use crate::app::{VeloxApp, CARD_H, CARD_W};
+use crate::emblems::EmblemTex;
 use crate::i18n::{ft, t};
 use crate::models::*;
 use crate::theme::*;
@@ -165,7 +166,12 @@ pub fn draw_library(app: &mut VeloxApp, ui: &mut Ui, ctx: &Context) {
                     ui.add_space(pad);
                     for game in chunk {
                         let tex = textures.get(&game.id).and_then(|t| t.as_ref());
-                        match draw_card(ui, game, tex, &theme, app.running.contains(&game.id)) {
+                        let emblem_tex = if tex.is_none() {
+                            app.emblem_cache.texture(ctx, game.emblem)
+                        } else {
+                            None
+                        };
+                        match draw_card(ui, game, tex, &theme, app.running.contains(&game.id), emblem_tex.as_ref()) {
                             CardAction::Play => play = Some(game.id),
                             CardAction::Stats => stats = Some(game.id),
                             CardAction::Edit => edit = Some(game.id),
@@ -188,7 +194,7 @@ pub fn draw_library(app: &mut VeloxApp, ui: &mut Ui, ctx: &Context) {
     }
 }
 
-fn draw_card(ui: &mut Ui, game: &Game, tex: Option<&TextureHandle>, th: &Theme, running: bool) -> CardAction {
+fn draw_card(ui: &mut Ui, game: &Game, tex: Option<&TextureHandle>, th: &Theme, running: bool, emblem_tex: Option<&EmblemTex>) -> CardAction {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(CARD_W, CARD_H), Sense::hover());
     let hovered = ui.rect_contains_pointer(rect);
     let painter = ui.painter().clone();
@@ -234,7 +240,7 @@ fn draw_card(ui: &mut Ui, game: &Game, tex: Option<&TextureHandle>, th: &Theme, 
             cp.rect_stroke(cover_rect, cr(2), Stroke::new(1.5, th.border), StrokeKind::Inside);
         }
         None => {
-            crate::emblems::draw_emblem_cover(&cp, cover_rect, game.emblem, &initials(&game.name), th);
+            crate::emblems::draw_emblem_cover(&cp, cover_rect, game.emblem, &initials(&game.name), th, emblem_tex);
         }
     }
 

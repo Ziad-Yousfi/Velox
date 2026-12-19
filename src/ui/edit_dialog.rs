@@ -2,6 +2,7 @@ use egui::{Align, Align2, Color32, Context, Id, Layout, Pos2, Rect, Sense, Strok
 
 use crate::app::VeloxApp;
 use crate::i18n::{ft, t};
+use crate::emblems::{EmblemTex, EMBLEM_COUNT};
 use crate::models::initials;
 use crate::theme::*;
 use crate::ui::widgets::*;
@@ -70,6 +71,10 @@ impl VeloxApp {
         }
 
         let preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
+        let emblem_tex = self.emblem_cache.texture(ctx, dlg.emblem);
+        let emblem_thumbs: Vec<Option<EmblemTex>> = (0..EMBLEM_COUNT)
+            .map(|i| self.emblem_cache.texture(ctx, i as i64))
+            .collect();
         let mut clear_close = false;
         let mut save = false;
 
@@ -144,7 +149,7 @@ impl VeloxApp {
                             );
                             p.rect_stroke(rect, cr(12), Stroke::new(1.0, th.highlight), StrokeKind::Inside);
                         }
-                        None => crate::emblems::draw_emblem_cover(p, rect, dlg.emblem, &initials(&dlg.name), &th),
+                        None => crate::emblems::draw_emblem_cover(p, rect, dlg.emblem, &initials(&dlg.name), &th, emblem_tex.as_ref()),
                     }
 
                     ui.vertical(|ui| {
@@ -184,7 +189,7 @@ impl VeloxApp {
                         }
                     });
                 });
-                crate::ui::widgets::emblem_picker(ui, &mut dlg.emblem, &th);
+                crate::ui::widgets::emblem_picker(ui, &mut dlg.emblem, &th, &emblem_thumbs);
 
                 if dlg.error == "empty" {
                     ui.label(

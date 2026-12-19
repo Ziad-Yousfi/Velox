@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 mod emblems;
+mod emblem_bytes;
 
 pub const ICON_PNG: &[u8] = include_bytes!("../assets/velox_icon.png");
 pub const BUST_PNG: &[u8] = include_bytes!("../assets/roman/bust.png");

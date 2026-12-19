@@ -13,6 +13,7 @@ use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 use crate::covers::CoverCache;
+use crate::emblems::{EmblemCache, EmblemTex};
 use crate::db::Database;
 use crate::i18n::{self, ft, t, Lang};
 use crate::models::*;
@@ -179,6 +180,7 @@ pub struct VeloxApp {
     pub lang: Lang,
     pub games: Vec<Game>,
     pub cover_cache: CoverCache,
+    pub emblem_cache: EmblemCache,
     pub tracker: Tracker,
     pub active_sessions: HashMap<i64, i64>,
     pub running: HashSet<i64>,
@@ -313,6 +315,7 @@ impl VeloxApp {
             lang,
             games,
             cover_cache: CoverCache::new(),
+            emblem_cache: EmblemCache::new(),
             tracker,
             active_sessions: HashMap::new(),
             running: HashSet::new(),

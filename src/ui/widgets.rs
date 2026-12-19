@@ -5,6 +5,7 @@ use egui::{
     Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
 };
 
+use crate::emblems::EmblemTex;
 use crate::theme::*;
 
 #[derive(Clone, Copy)]
@@ -580,13 +581,14 @@ pub fn label_wrapped(ui: &mut Ui, text: &str, font: egui::FontId, color: Color32
     ui.add(egui::Label::new(RichText::new(text).font(font).color(color)).wrap());
 }
 
-/// 30-emblem grid picker (10 columns x 3 rows).
-pub fn emblem_picker(ui: &mut Ui, selected: &mut i64, th: &Theme) {
+/// Emblem grid picker (10 columns x 6 rows).
+pub fn emblem_picker(ui: &mut Ui, selected: &mut i64, th: &Theme, thumbs: &[Option<EmblemTex>]) {
     const COLS: usize = 10;
+    let rows = (crate::emblems::EMBLEM_COUNT + COLS - 1) / COLS;
     let cell = 28.0;
     let gap = 4.0;
     let total_w = COLS as f32 * cell + (COLS - 1) as f32 * gap;
-    let total_h = 3.0 * cell + 2.0 * gap;
+    let total_h = rows as f32 * cell + (rows - 1) as f32 * gap;
     let full_w = ui.available_width();
     let (full, _) = ui.allocate_exact_size(Vec2::new(full_w, total_h), Sense::hover());
     let x0 = full.left() + (full_w - total_w) / 2.0;
@@ -600,7 +602,8 @@ pub fn emblem_picker(ui: &mut Ui, selected: &mut i64, th: &Theme) {
         );
         let resp = ui.interact(rect, ui.make_persistent_id(("emblem-cell", idx)), Sense::click());
         let sel = selected.rem_euclid(crate::emblems::EMBLEM_COUNT as i64) as usize == idx;
-        crate::emblems::draw_emblem_thumb(&painter, rect, idx, th, sel);
+        let tex = thumbs.get(idx).and_then(|t| t.as_ref());
+        crate::emblems::draw_emblem_thumb(&painter, rect, idx, th, sel, tex);
         if resp.hovered() && !sel {
             painter.rect_stroke(rect, cr(4), Stroke::new(1.4, th.accent), StrokeKind::Inside);
         }
