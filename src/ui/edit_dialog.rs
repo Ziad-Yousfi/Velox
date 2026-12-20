@@ -455,7 +455,7 @@ fn fetch_icon_candidates(name: &str, api_key: &str) -> Result<Vec<(String, Vec<u
             "https://www.steamgriddb.com/api/v2/search/autocomplete/{}",
             url_encode(term)
         );
-        let (status, body) = crate::ai::http_get(&search_url, &format!("Authorization: {}\r\n", api_key.trim()))?;
+        let (status, body) = crate::ai::http_get(&search_url, &format!("Authorization: Bearer {}\r\n", api_key.trim()))?;
         if status != 200 {
             return Err(crate::i18n::ft("Icon search failed (HTTP {}).", &[status.to_string()]));
         }
@@ -468,7 +468,7 @@ fn fetch_icon_candidates(name: &str, api_key: &str) -> Result<Vec<(String, Vec<u
             return Err(crate::i18n::t("No icon found for this game.").to_string());
         };
         let icons_url = format!("https://www.steamgriddb.com/api/v2/icons/game/{}", gid);
-        let (istatus, ibody) = crate::ai::http_get(&icons_url, &format!("Authorization: {}\r\n", api_key.trim()))?;
+        let (istatus, ibody) = crate::ai::http_get(&icons_url, &format!("Authorization: Bearer {}\r\n", api_key.trim()))?;
         if istatus != 200 {
             return Err(crate::i18n::ft("Icon search failed (HTTP {}).", &[istatus.to_string()]));
         }
@@ -476,11 +476,24 @@ fn fetch_icon_candidates(name: &str, api_key: &str) -> Result<Vec<(String, Vec<u
             .map_err(|_| crate::i18n::t("Invalid search response.").to_string())?;
         let icons = iv.get("data").and_then(|d| d.as_array()).cloned().unwrap_or_default();
         let mut out = Vec::new();
-        for icon in icons.into_iter().take(4) {
+        for icon in icons.into_iter() {
+            if out.len() >= 4 {
+                break;
+            }
+            // Use square PNG icons only: skip ICO files and non-square images.
+            let mime = icon.get("mime").and_then(|m| m.as_str()).unwrap_or("");
             let img_url = match icon.get("url").and_then(|u| u.as_str()) {
                 Some(u) => u,
                 None => continue,
             };
+            if mime != "image/png" && !img_url.to_ascii_lowercase().ends_with(".png") {
+                continue;
+            }
+            let w = icon.get("width").and_then(|v| v.as_i64()).unwrap_or(0);
+            let h = icon.get("height").and_then(|v| v.as_i64()).unwrap_or(0);
+            if w > 0 && h > 0 && w != h {
+                continue;
+            }
             if let Ok(bytes) = crate::ai::http_get_bytes(img_url) {
                 if !bytes.is_empty() {
                     out.push((game_name.clone(), bytes));
