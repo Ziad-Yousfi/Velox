@@ -522,8 +522,17 @@ pub fn modal_shell(
         .order(egui::Order::Foreground)
         .fixed_pos(screen.min)
         .show(ctx, |ui| {
-            // Block clicks / hover on the main window behind the modal.
-            ui.interact(screen, Id::new(("velox-modal-block", id)), Sense::click());
+            // Block clicks on the main window behind the modal, but leave the modal
+            // area free so its scroll area can receive the mouse wheel.
+            let blockers = [
+                Rect::from_min_max(screen.min, Pos2::new(screen.max.x, modal.min.y)),
+                Rect::from_min_max(Pos2::new(screen.min.x, modal.max.y), screen.max),
+                Rect::from_min_max(Pos2::new(screen.min.x, modal.min.y), Pos2::new(modal.min.x, modal.max.y)),
+                Rect::from_min_max(Pos2::new(modal.max.x, modal.min.y), Pos2::new(screen.max.x, modal.max.y)),
+            ];
+            for (i, r) in blockers.iter().enumerate() {
+                ui.interact(*r, Id::new(("velox-modal-block", id, i)), Sense::click());
+            }
 
             let painter = ui.painter().clone();
             glass_panel(&painter, modal, 6, th.modal, th.border, None, Some(th.shadow));
