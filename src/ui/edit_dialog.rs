@@ -120,7 +120,7 @@ impl VeloxApp {
             Vec2::new(520.0, 620.0),
             &th,
             |ui| {
-                egui::ScrollArea::vertical().max_height(540.0).auto_shrink([false, false]).show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("edit-scroll").max_height(420.0).auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 5.0;
                 let w = ui.available_width();
 
