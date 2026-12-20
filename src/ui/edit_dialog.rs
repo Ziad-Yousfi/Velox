@@ -310,7 +310,16 @@ impl VeloxApp {
                         }
                     });
                 });
-                crate::ui::widgets::emblem_picker(ui, &mut dlg.emblem, &th, &emblem_thumbs);
+                if button(ui, w, 30.0, t("Choose Roman emblem"), Btn::Outline, &th).clicked() {
+                    dlg.show_emblem_picker = !dlg.show_emblem_picker;
+                }
+                if dlg.show_emblem_picker {
+                    let prev = dlg.emblem;
+                    crate::ui::widgets::emblem_picker(ui, &mut dlg.emblem, &th, &emblem_thumbs);
+                    if dlg.emblem != prev {
+                        dlg.show_emblem_picker = false;
+                    }
+                }
 
                 if dlg.error == "empty" {
                     ui.label(
