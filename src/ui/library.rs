@@ -128,9 +128,12 @@ pub fn draw_library(app: &mut VeloxApp, ui: &mut Ui, ctx: &Context) {
     let mut stats: Option<i64> = None;
     let mut edit: Option<i64> = None;
 
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
+    let dialog_open = app.add_dialog.is_some()
+        || app.edit_dialog.is_some()
+        || app.stats_dialog.is_some()
+        || app.global_dialog.is_some()
+        || app.settings_open;
+    let mut content = |ui: &mut Ui| {
             let full_w = ui.available_width();
             let inner_w = (full_w - 48.0).max(120.0);
             let cols = (((inner_w + 16.0) / (CARD_W + 16.0)).floor() as usize).clamp(3, 8);
@@ -181,7 +184,13 @@ pub fn draw_library(app: &mut VeloxApp, ui: &mut Ui, ctx: &Context) {
                 });
                 ui.add_space(16.0);
             }
-        });
+    };
+
+    if dialog_open {
+        content(ui);
+    } else {
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, content);
+    }
 
     if let Some(id) = play {
         app.launch_game(ctx, id);
