@@ -16,6 +16,7 @@ impl VeloxApp {
         let mut ai_key = self.ai_key.clone();
         let mut ai_model = self.ai_model.clone();
         let mut ai_url = self.ai_url.clone();
+        let mut sgdb_key = self.steamgriddb_key.clone();
         let mut do_check_update = false;
         let update_status = self.update_status.clone();
         let update_error = self.update_error;
@@ -166,6 +167,15 @@ impl VeloxApp {
                 });
 
                 ui.add_space(2.0);
+                section_title(ui, t("SteamGridDB (square icons)"), &th);
+                ui.label(
+                    egui::RichText::new(t("Optional API key. Used to fetch 1:1 icons from SteamGridDB."))
+                        .font(f_reg(12.5))
+                        .color(th.text_dim),
+                );
+                text_input(ui, egui::Id::new("settings-sgdb-key"), &mut sgdb_key, "API key…", &th, iw, false);
+
+                ui.add_space(2.0);
                 // Update row: version label + check button + status.
                 ui.horizontal(|ui| {
                     ui.label(
@@ -217,10 +227,12 @@ impl VeloxApp {
         if ai_key.trim() != self.ai_key.trim()
             || ai_model.trim() != self.ai_model.trim()
             || ai_url.trim() != self.ai_url.trim()
+            || sgdb_key.trim() != self.steamgriddb_key.trim()
         {
             self.ai_key = ai_key.trim().to_string();
             self.ai_model = ai_model.trim().to_string();
             self.ai_url = ai_url.trim().to_string();
+            self.steamgriddb_key = sgdb_key.trim().to_string();
             self.save_settings();
         }
         self.set_theme(ctx, pending_theme);

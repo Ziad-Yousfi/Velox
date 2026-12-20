@@ -230,8 +230,9 @@ impl VeloxApp {
                                 dlg.icon_status = t("Downloading…").to_string();
                                 let (tx, rx) = std::sync::mpsc::channel();
                                 let name = dlg.name.clone();
+                                let key = self.steamgriddb_key.clone();
                                 std::thread::spawn(move || {
-                                    let _ = tx.send(fetch_icon_candidates(&name));
+                                    let _ = tx.send(fetch_icon_candidates(&name, &key));
                                 });
                                 dlg.icon_rx = Some(rx);
                             }
@@ -446,8 +447,52 @@ fn url_encode(s: &str) -> String {
     out
 }
 
-fn fetch_icon_candidates(name: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+fn fetch_icon_candidates(name: &str, api_key: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
     let term = if name.trim().is_empty() { "game" } else { name.trim() };
+    if !api_key.trim().is_empty() {
+        // SteamGridDB: square icons.
+        let search_url = format!(
+            "https://www.steamgriddb.com/api/v2/search/autocomplete/{}",
+            url_encode(term)
+        );
+        let (status, body) = crate::ai::http_get(&search_url, &format!("Authorization: {}\r\n", api_key.trim()))?;
+        if status != 200 {
+            return Err(crate::i18n::ft("Icon search failed (HTTP {}).", &[status.to_string()]));
+        }
+        let v: serde_json::Value = serde_json::from_str(&body)
+            .map_err(|_| crate::i18n::t("Invalid search response.").to_string())?;
+        let games = v.get("data").and_then(|d| d.as_array()).cloned().unwrap_or_default();
+        let game_id = games.first().and_then(|g| g.get("id")).and_then(|i| i.as_i64());
+        let game_name = games.first().and_then(|g| g.get("name")).and_then(|n| n.as_str()).unwrap_or(term).to_string();
+        let Some(gid) = game_id else {
+            return Err(crate::i18n::t("No icon found for this game.").to_string());
+        };
+        let icons_url = format!("https://www.steamgriddb.com/api/v2/icons/game/{}", gid);
+        let (istatus, ibody) = crate::ai::http_get(&icons_url, &format!("Authorization: {}\r\n", api_key.trim()))?;
+        if istatus != 200 {
+            return Err(crate::i18n::ft("Icon search failed (HTTP {}).", &[istatus.to_string()]));
+        }
+        let iv: serde_json::Value = serde_json::from_str(&ibody)
+            .map_err(|_| crate::i18n::t("Invalid search response.").to_string())?;
+        let icons = iv.get("data").and_then(|d| d.as_array()).cloned().unwrap_or_default();
+        let mut out = Vec::new();
+        for icon in icons.into_iter().take(4) {
+            let img_url = match icon.get("url").and_then(|u| u.as_str()) {
+                Some(u) => u,
+                None => continue,
+            };
+            if let Ok(bytes) = crate::ai::http_get_bytes(img_url) {
+                if !bytes.is_empty() {
+                    out.push((game_name.clone(), bytes));
+                }
+            }
+        }
+        if out.is_empty() {
+            return Err(crate::i18n::t("No icon found for this game.").to_string());
+        }
+        return Ok(out);
+    }
+    // Fallback: Steam search (wide capsules).
     let url = format!(
         "https://store.steampowered.com/api/storesearch/?term={}&l=english&cc=US",
         url_encode(term)

@@ -200,6 +200,7 @@ pub struct VeloxApp {
     pub ai_key: String,
     pub ai_model: String,
     pub ai_url: String,
+    pub steamgriddb_key: String,
     pub add_dialog: Option<AddDialogState>,
     pub edit_dialog: Option<EditDialogState>,
     pub stats_dialog: Option<StatsState>,
@@ -233,11 +234,12 @@ fn resolve_db_path() -> PathBuf {
     exe_db
 }
 
-fn load_settings(dir: &Path) -> (usize, bool, crate::ai::AiConfig, Lang) {
+fn load_settings(dir: &Path) -> (usize, bool, crate::ai::AiConfig, Lang, String) {
     let mut theme_idx = 0usize;
     let mut minimize = true;
     let mut ai = crate::ai::AiConfig::default();
     let mut lang = Lang::En;
+    let mut sgdb_key = String::new();
     if let Ok(text) = std::fs::read_to_string(dir.join("velox.cfg")) {
         for line in text.lines() {
             let mut parts = line.splitn(2, '=');
@@ -258,11 +260,14 @@ fn load_settings(dir: &Path) -> (usize, bool, crate::ai::AiConfig, Lang) {
                         ai.url = val.to_string();
                     }
                 }
+                "steamgriddb_key" => {
+                    sgdb_key = val.to_string();
+                }
                 _ => {}
             }
         }
     }
-    (theme_idx, minimize, ai, lang)
+    (theme_idx, minimize, ai, lang, sgdb_key)
 }
 
 fn build_tray() -> Option<TrayIcon> {
@@ -291,7 +296,7 @@ impl VeloxApp {
 
         let db_path = resolve_db_path();
         let db_dir = db_path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
-        let (theme_idx, minimize_to_tray, ai_cfg, lang) = load_settings(&db_dir);
+        let (theme_idx, minimize_to_tray, ai_cfg, lang, sgdb_key) = load_settings(&db_dir);
         i18n::set_lang(lang);
         let db = Database::open(&db_path).unwrap_or_else(|e| panic!("{}: {e}", t("Could not open launcher.db")));
         let themes = Theme::all();
@@ -335,6 +340,7 @@ impl VeloxApp {
             ai_key: ai_cfg.key,
             ai_model: ai_cfg.model,
             ai_url: ai_cfg.url,
+            steamgriddb_key: sgdb_key,
             add_dialog: None,
             edit_dialog: None,
             stats_dialog: None,
@@ -354,13 +360,14 @@ impl VeloxApp {
 
     pub fn save_settings(&self) {
         let content = format!(
-            "theme={}\nminimize_to_tray={}\nlang={}\nai_key={}\nai_model={}\nai_url={}\n",
+            "theme={}\nminimize_to_tray={}\nlang={}\nai_key={}\nai_model={}\nai_url={}\nsteamgriddb_key={}\n",
             self.theme_idx,
             if self.minimize_to_tray { 1 } else { 0 },
             self.lang.code(),
             self.ai_key.trim(),
             self.ai_model.trim(),
-            self.ai_url.trim()
+            self.ai_url.trim(),
+            self.steamgriddb_key.trim()
         );
         let _ = std::fs::write(self.db_dir.join("velox.cfg"), content);
     }
