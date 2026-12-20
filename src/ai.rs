@@ -606,6 +606,111 @@ pub fn http_get_bytes(url: &str) -> Result<Vec<u8>, String> {
     Ok(data)
 }
 
+/// Downloads a URL to a file on disk (used for updates). No size limit in memory.
+pub fn download_file(url: &str, dest: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::io::Write;
+        let (host, port, path, secure) = parse_url(url)?;
+        unsafe {
+            let session = WinHttpOpen(
+                to_wide("Velox").as_ptr(),
+                WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+            );
+            if session.is_null() {
+                return Err(crate::i18n::t("Could not initialize WinHTTP.").to_string());
+            }
+            WinHttpSetTimeouts(session, 15000, 15000, 60000, 120000);
+            let connect = WinHttpConnect(session, to_wide(&host).as_ptr(), port, 0);
+            if connect.is_null() {
+                WinHttpCloseHandle(session);
+                return Err(crate::i18n::ft("Could not connect to the server “{}”.", &[host.to_string()]));
+            }
+            let verb = to_wide("GET");
+            let obj = to_wide(&path);
+            let flags: u32 = if secure { WINHTTP_FLAG_SECURE } else { 0 };
+            let request = WinHttpOpenRequest(
+                connect,
+                verb.as_ptr(),
+                obj.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                flags,
+            );
+            if request.is_null() {
+                WinHttpCloseHandle(connect);
+                WinHttpCloseHandle(session);
+                return Err(crate::i18n::t("Could not create the HTTP request.").to_string());
+            }
+            let hdr = to_wide("User-Agent: Velox\r\n");
+            if WinHttpSendRequest(request, hdr.as_ptr(), u32::MAX, std::ptr::null(), 0, 0, 0) == 0
+                || WinHttpReceiveResponse(request, std::ptr::null_mut()) == 0
+            {
+                WinHttpCloseHandle(request);
+                WinHttpCloseHandle(connect);
+                WinHttpCloseHandle(session);
+                return Err(crate::i18n::t("Request failed. Check the Internet connection.").to_string());
+            }
+            let mut status: u32 = 0;
+            let mut size: u32 = 4;
+            WinHttpQueryHeaders(
+                request,
+                WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                std::ptr::null(),
+                &mut status as *mut u32 as *mut core::ffi::c_void,
+                &mut size,
+                std::ptr::null_mut(),
+            );
+            if status != 200 {
+                WinHttpCloseHandle(request);
+                WinHttpCloseHandle(connect);
+                WinHttpCloseHandle(session);
+                return Err(crate::i18n::ft("Server returned HTTP {}.", &[status.to_string()]));
+            }
+            let mut file = std::fs::File::create(dest)
+                .map_err(|e| crate::i18n::ft("Could not prepare the update: {}", &[e.to_string()]))?;
+            let mut buf = [0u8; 16384];
+            let result = loop {
+                let mut read: u32 = 0;
+                let ok = WinHttpReadData(
+                    request,
+                    buf.as_mut_ptr() as *mut core::ffi::c_void,
+                    buf.len() as u32,
+                    &mut read,
+                );
+                if ok == 0 || read == 0 {
+                    break Ok(());
+                }
+                if let Err(e) = file.write_all(&buf[..read as usize]) {
+                    break Err(crate::i18n::ft("Could not prepare the update: {}", &[e.to_string()]));
+                }
+            };
+            WinHttpCloseHandle(request);
+            WinHttpCloseHandle(connect);
+            WinHttpCloseHandle(session);
+            result
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let out = std::process::Command::new("curl")
+            .args(["-fsSL", "--retry", "2", "--max-time", "900", "-o"])
+            .arg(dest)
+            .arg(url)
+            .output()
+            .map_err(|e| crate::i18n::ft("Download failed: {}", &[e.to_string()]))?;
+        if !out.status.success() {
+            let msg = String::from_utf8_lossy(&out.stderr).trim().chars().take(200).collect::<String>();
+            return Err(crate::i18n::ft("Download failed: {}", &[msg]));
+        }
+        Ok(())
+    }
+}
+
 /// Network calls on macOS and Linux use the system curl command (no extra crate).
 #[cfg(not(windows))]
 mod curl {

@@ -218,9 +218,21 @@ pub struct VeloxApp {
     pub update_status: String,
     pub update_error: bool,
     pub update_url: Option<String>,
+    pub update_asset: Option<(String, String)>,
+    pub update_installing: bool,
+    pub update_install_rx: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
 }
 
 fn resolve_db_path() -> PathBuf {
+    // Flatpak: /app is read-only. Keep the database in the app data folder.
+    if crate::update::is_flatpak() {
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."));
+        let dir = home.join(".local").join("share").join("velox");
+        let _ = std::fs::create_dir_all(&dir);
+        return dir.join("launcher.db");
+    }
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
@@ -361,6 +373,9 @@ impl VeloxApp {
             update_status: String::new(),
             update_error: false,
             update_url: None,
+            update_asset: None,
+            update_installing: false,
+            update_install_rx: None,
         };
         app
     }
@@ -406,6 +421,7 @@ impl VeloxApp {
             }
             self.update_status.clear();
             self.update_url = None;
+            self.update_asset = None;
         }
     }
 
@@ -463,6 +479,7 @@ impl VeloxApp {
         self.update_pending = true;
         self.update_error = false;
         self.update_url = None;
+        self.update_asset = None;
         self.update_status = t("Checking update…").to_string();
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
@@ -481,6 +498,10 @@ impl VeloxApp {
                 if info.newer {
                     self.update_status = ft("New version available: {} (you have {}).", &[info.latest.clone(), info.current.clone()]);
                     self.update_url = Some(info.url);
+                    self.update_asset = match (info.asset_url, info.asset_name) {
+                        (Some(u), Some(n)) => Some((u, n)),
+                        _ => None,
+                    };
                 } else {
                     self.update_status = ft("Velox is up to date (version {}).", &[info.current.clone()]);
                 }
@@ -497,6 +518,51 @@ impl VeloxApp {
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                 self.update_rx = None;
                 self.update_pending = false;
+            }
+        }
+    }
+
+    pub fn start_update_install(&mut self, ctx: &Context) {
+        if self.update_installing || self.update_pending {
+            return;
+        }
+        let Some((url, name)) = self.update_asset.clone() else {
+            self.update_status = t("No update file found for this platform in the latest release.").to_string();
+            self.update_error = true;
+            return;
+        };
+        self.update_installing = true;
+        self.update_error = false;
+        self.update_status = t("Installing update…").to_string();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::update::install_update(&url, &name));
+        });
+        self.update_install_rx = Some(rx);
+        ctx.request_repaint();
+    }
+
+    fn poll_update_install(&mut self, ctx: &Context) {
+        let Some(rx) = &self.update_install_rx else { return };
+        match rx.try_recv() {
+            Ok(Ok(())) => {
+                self.update_install_rx = None;
+                self.update_installing = false;
+                self.update_status = t("Update installed. Velox is restarting…").to_string();
+                self.shutdown(ctx);
+            }
+            Ok(Err(e)) => {
+                self.update_install_rx = None;
+                self.update_installing = false;
+                self.update_status = ft("Update install failed: {}", &[e]);
+                self.update_error = true;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                ctx.request_repaint_after(Duration::from_millis(150));
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.update_install_rx = None;
+                self.update_installing = false;
             }
         }
     }
@@ -764,6 +830,7 @@ impl eframe::App for VeloxApp {
         }
         self.poll_tray(ctx);
         self.poll_update(ctx);
+        self.poll_update_install(ctx);
         self.poll_tracker();
 
         if self.last_refresh.elapsed() > Duration::from_secs(10) {

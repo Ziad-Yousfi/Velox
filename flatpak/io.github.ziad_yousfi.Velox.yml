@@ -1,0 +1,23 @@
+app-id: io.github.ziad_yousfi.Velox
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: velox
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=host
+  - --talk-name=org.freedesktop.Flatpak
+modules:
+  - name: velox
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 velox /app/bin/velox
+      - install -Dm644 io.github.ziad_yousfi.Velox.desktop /app/share/applications/io.github.ziad_yousfi.Velox.desktop
+      - install -Dm644 io.github.ziad_yousfi.Velox.png /app/share/icons/hicolor/256x256/apps/io.github.ziad_yousfi.Velox.png
+    sources:
+      - type: dir
+        path: stage

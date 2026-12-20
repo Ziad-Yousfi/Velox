@@ -18,10 +18,12 @@ impl VeloxApp {
         let mut ai_url = self.ai_url.clone();
         let mut sgdb_key = self.steamgriddb_key.clone();
         let mut do_check_update = false;
+        let mut do_install_update = false;
         let update_status = self.update_status.clone();
         let update_error = self.update_error;
         let update_url = self.update_url.clone();
         let update_pending = self.update_pending;
+        let update_installing = self.update_installing;
 
         let window_closed = modal_shell(
             ctx,
@@ -198,9 +200,14 @@ impl VeloxApp {
                             do_check_update = true;
                         }
                         if update_url.is_some() {
-                            if button(ui, 96.0, 30.0, t("Open"), Btn::Primary, &th).clicked() {
+                            if button(ui, 96.0, 30.0, t("Open"), Btn::Outline, &th).clicked() {
                                 if let Some(u) = &update_url {
                                     crate::ai::open_url(u);
+                                }
+                            }
+                            if !update_installing && !update_pending {
+                                if button(ui, 170.0, 30.0, t("Install update"), Btn::Primary, &th).clicked() {
+                                    do_install_update = true;
                                 }
                             }
                         }
@@ -246,6 +253,9 @@ impl VeloxApp {
         self.set_language(pending_lang);
         if do_check_update {
             self.check_for_update(ctx);
+        }
+        if do_install_update {
+            self.start_update_install(ctx);
         }
         if window_closed || clear_close {
             self.settings_open = false;

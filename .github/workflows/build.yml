@@ -77,8 +77,50 @@ jobs:
           name: Velox-Linux
           path: Velox-linux-x86_64.tar.gz
 
+  flatpak:
+    name: Flatpak (Velox-x86_64.flatpak)
+    needs: linux
+    runs-on: ubuntu-latest
+    # Prebuilt Flathub image with Freedesktop 25.08 (newer Rust than 23.08).
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the Linux build
+        uses: actions/download-artifact@v4
+        with:
+          name: Velox-Linux
+          path: linux-artifact
+
+      - name: Prepare Flatpak sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p flatpak/stage
+          tar -xzf linux-artifact/Velox-linux-x86_64.tar.gz -C /tmp
+          cp /tmp/velox-linux/Velox flatpak/stage/velox
+          chmod +x flatpak/stage/velox
+          cp assets/velox_icon.png flatpak/stage/io.github.ziad_yousfi.Velox.png
+          cp flatpak/io.github.ziad_yousfi.Velox.desktop flatpak/stage/
+
+      - name: Build Flatpak
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: Velox-x86_64.flatpak
+          manifest-path: flatpak/io.github.ziad_yousfi.Velox.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+
+      - name: Upload Flatpak file
+        uses: actions/upload-artifact@v4
+        with:
+          name: Velox-Flatpak
+          path: Velox-x86_64.flatpak
+
   macos:
     name: macOS (Velox.app, Intel + Apple Silicon)
+    # macos-latest is Apple Silicon; the app is built for both CPUs (no macos-13 queue).
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
