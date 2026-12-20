@@ -102,7 +102,7 @@ jobs:
           tar -xzf linux-artifact/Velox-linux-x86_64.tar.gz -C /tmp
           cp /tmp/velox-linux/Velox flatpak/stage/velox
           chmod +x flatpak/stage/velox
-          cp assets/velox_icon.png flatpak/stage/io.github.ziad_yousfi.Velox.png
+          cp flatpak/io.github.ziad_yousfi.Velox.png flatpak/stage/
           cp flatpak/io.github.ziad_yousfi.Velox.desktop flatpak/stage/
 
       - name: Build Flatpak
