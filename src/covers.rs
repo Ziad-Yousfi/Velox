@@ -50,13 +50,21 @@ fn load_cover(ctx: &Context, game_id: i64, path: Option<&str>) -> Option<Texture
     if w == 0 || h == 0 {
         return None;
     }
-    let side = w.min(h);
-    let x = (w - side) / 2;
-    let y = (h - side) / 2;
-    let rgba = img
-        .crop_imm(x, y, side, side)
-        .resize_exact(THUMB, THUMB, FilterType::Triangle)
-        .to_rgba8();
-    let image = ColorImage::from_rgba_unmultiplied([THUMB as usize, THUMB as usize], rgba.as_raw());
+    // Fit the image inside a square without cropping it.
+    let scale = (THUMB as f32 / w.max(h) as f32).min(1.0);
+    let nw = ((w as f32 * scale).round() as u32).max(1);
+    let nh = ((h as f32 * scale).round() as u32).max(1);
+    let resized = img.resize_exact(nw, nh, FilterType::Triangle).to_rgba8();
+    let ox = (THUMB - nw) / 2;
+    let oy = (THUMB - nh) / 2;
+    let mut buf = vec![0u8; (THUMB * THUMB * 4) as usize];
+    for y in 0..nh {
+        for x in 0..nw {
+            let src = ((y * nw + x) * 4) as usize;
+            let dst = (((y + oy) * THUMB + (x + ox)) * 4) as usize;
+            buf[dst..dst + 4].copy_from_slice(&resized.as_raw()[src..src + 4]);
+        }
+    }
+    let image = ColorImage::from_rgba_unmultiplied([THUMB as usize, THUMB as usize], &buf);
     Some(ctx.load_texture(format!("velox-cover-{game_id}"), image, TextureOptions::LINEAR))
 }

@@ -81,7 +81,9 @@ pub struct EditDialogState {
     pub use_real_icon: bool,
     pub icon_status: String,
     pub icon_pending: bool,
-    pub icon_rx: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
+    pub icon_rx: Option<std::sync::mpsc::Receiver<Result<Vec<(String, Vec<u8>)>, String>>>,
+    pub icon_candidates: Vec<crate::ui::edit_dialog::IconCandidate>,
+    pub icon_selected: Option<usize>,
     pub confirm_delete: bool,
     pub error: String,
 }
@@ -621,6 +623,8 @@ impl VeloxApp {
                 icon_status: String::new(),
                 icon_pending: false,
                 icon_rx: None,
+                icon_candidates: Vec::new(),
+                icon_selected: None,
                 confirm_delete: false,
                 error: String::new(),
             });

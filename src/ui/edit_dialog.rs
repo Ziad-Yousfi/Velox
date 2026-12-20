@@ -1,4 +1,4 @@
-use egui::{Align, Align2, Color32, Context, Id, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2};
+use egui::{Align, Align2, Color32, Context, Id, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, TextureHandle, Ui, UiBuilder, Vec2};
 
 use crate::app::VeloxApp;
 use crate::i18n::{ft, t};
@@ -71,28 +71,37 @@ impl VeloxApp {
         }
 
         let mut preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
-        // Poll a pending real-icon download.
+        // Poll pending icon candidate fetch.
         let rx_opt = dlg.icon_rx.take();
         if let Some(rx) = rx_opt {
             match rx.try_recv() {
-                Ok(Ok(path)) => {
-                    dlg.cover_path = Some(path);
-                    preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
-                    dlg.icon_status = t("Icon downloaded.").to_string();
+                Ok(Ok(list)) => {
+                    dlg.icon_candidates = list.into_iter().map(|(name, bytes)| IconCandidate { name, bytes, tex: None }).collect();
+                    dlg.icon_status = t("Choose an icon.").to_string();
                     dlg.icon_pending = false;
                 }
                 Ok(Err(e)) => {
                     dlg.icon_status = e;
                     dlg.icon_pending = false;
                     dlg.use_real_icon = false;
-                    dlg.cover_path = None;
-                    preview = None;
+                    dlg.icon_candidates.clear();
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     dlg.icon_rx = Some(rx);
                 }
                 Err(_) => {
                     dlg.icon_pending = false;
+                }
+            }
+        }
+        // Load textures for candidates.
+        for c in &mut dlg.icon_candidates {
+            if c.tex.is_none() && !c.bytes.is_empty() {
+                let img = image::load_from_memory(&c.bytes).ok();
+                if let Some(img) = img {
+                    let rgba = img.to_rgba8();
+                    let ci = egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
+                    c.tex = Some(ctx.load_texture("icon-cand", ci, egui::TextureOptions::LINEAR));
                 }
             }
         }
@@ -111,7 +120,7 @@ impl VeloxApp {
             Vec2::new(520.0, 620.0),
             &th,
             |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(540.0).auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 5.0;
                 let w = ui.available_width();
 
@@ -210,16 +219,15 @@ impl VeloxApp {
                     if resp.clicked() {
                         if on {
                             dlg.use_real_icon = true;
-                            // Download automatically with one click if no real icon yet.
-                            if dlg.cover_path.as_ref().map(|p| !p.contains("game_icons")).unwrap_or(true) && !dlg.icon_pending {
+                            dlg.icon_candidates.clear();
+                            dlg.icon_status.clear();
+                            if !dlg.icon_pending {
                                 dlg.icon_pending = true;
-                                dlg.icon_status = t("Downloading icon…").to_string();
+                                dlg.icon_status = t("Downloading…").to_string();
                                 let (tx, rx) = std::sync::mpsc::channel();
-                                let db_dir = self.db_dir.clone();
-                                let gid = dlg.game_id;
                                 let name = dlg.name.clone();
                                 std::thread::spawn(move || {
-                                    let _ = tx.send(fetch_real_game_icon(&db_dir, gid, &name));
+                                    let _ = tx.send(fetch_icon_candidates(&name));
                                 });
                                 dlg.icon_rx = Some(rx);
                             }
@@ -230,6 +238,7 @@ impl VeloxApp {
                             dlg.icon_status.clear();
                             dlg.icon_pending = false;
                             dlg.icon_rx = None;
+                            dlg.icon_candidates.clear();
                         }
                     }
                     ui.label(
@@ -247,6 +256,45 @@ impl VeloxApp {
                             .font(f_reg(12.5))
                             .color(if dlg.icon_status == t("Icon downloaded.") { th.accent } else { th.danger }),
                     );
+                }
+
+                if dlg.use_real_icon && !dlg.icon_candidates.is_empty() {
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        for (i, cand) in dlg.icon_candidates.iter().enumerate() {
+                            let selected = dlg.icon_selected == Some(i);
+                            let (rect, resp) = ui.allocate_exact_size(Vec2::splat(72.0), Sense::click());
+                            let painter = ui.painter();
+                            painter.rect_filled(rect, cr(6), th.raised);
+                            let border = if selected { th.accent } else { th.border };
+                            painter.rect_stroke(rect, cr(6), Stroke::new(if selected { 2.0 } else { 1.0 }, border), StrokeKind::Inside);
+                            if let Some(tex) = &cand.tex {
+                                let max_side = rect.width().min(rect.height()) * 0.86;
+                                let (iw, ih) = (tex.size()[0].max(1) as f32, tex.size()[1].max(1) as f32);
+                                let scale = max_side / iw.max(ih);
+                                let w = (iw * scale).max(1.0);
+                                let h = (ih * scale).max(1.0);
+                                let img_rect = Rect::from_center_size(rect.center(), Vec2::new(w, h));
+                                painter.image(tex.id(), img_rect, Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)), Color32::WHITE);
+                            }
+                            if resp.clicked() && !dlg.icon_pending {
+                                let dir = self.db_dir.join("game_icons");
+                                let _ = std::fs::create_dir_all(&dir);
+                                let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                                let path = dir.join(format!("game_{}_{}_{}.png", dlg.game_id, ts, i));
+                                if std::fs::write(&path, &cand.bytes).is_ok() {
+                                    dlg.cover_path = Some(path.to_string_lossy().to_string());
+                                    preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
+                                    dlg.icon_selected = Some(i);
+                                    dlg.icon_status = t("Icon downloaded.").to_string();
+                                } else {
+                                    dlg.icon_status = t("Could not save the icon: {}").replace("{}", "");
+                                }
+                            }
+                            let _ = cand.name.as_str();
+                        }
+                    });
                 }
 
                 ui.add_space(4.0);
@@ -369,7 +417,7 @@ fn url_encode(s: &str) -> String {
     out
 }
 
-fn fetch_real_game_icon(db_dir: &std::path::Path, game_id: i64, name: &str) -> Result<String, String> {
+fn fetch_icon_candidates(name: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
     let term = if name.trim().is_empty() { "game" } else { name.trim() };
     let url = format!(
         "https://store.steampowered.com/api/storesearch/?term={}&l=english&cc=US",
@@ -381,24 +429,28 @@ fn fetch_real_game_icon(db_dir: &std::path::Path, game_id: i64, name: &str) -> R
     }
     let v: serde_json::Value = serde_json::from_str(&body)
         .map_err(|_| crate::i18n::t("Invalid search response.").to_string())?;
-    let img_url = v
-        .get("items")
-        .and_then(|i| i.as_array())
-        .and_then(|a| a.first())
-        .and_then(|i| i.get("tiny_image"))
-        .and_then(|u| u.as_str())
-        .ok_or_else(|| crate::i18n::t("No icon found for this game.").to_string())?;
+    let items = v.get("items").and_then(|i| i.as_array()).cloned().unwrap_or_default();
+    let mut out = Vec::new();
+    for item in items.into_iter().take(4) {
+        let img_url = match item.get("tiny_image").and_then(|u| u.as_str()) {
+            Some(u) => u,
+            None => continue,
+        };
+        let name = item.get("name").and_then(|n| n.as_str()).unwrap_or("Game").to_string();
+        if let Ok(bytes) = crate::ai::http_get_bytes(img_url) {
+            if !bytes.is_empty() {
+                out.push((name, bytes));
+            }
+        }
+    }
+    if out.is_empty() {
+        return Err(crate::i18n::t("No icon found for this game.").to_string());
+    }
+    Ok(out)
+}
 
-    let bytes = crate::ai::http_get_bytes(img_url)?;
-    let dir = db_dir.join("game_icons");
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| crate::i18n::ft("Could not create the icon folder: {}", &[e.to_string()]))?;
-    let ts = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let path = dir.join(format!("game_{}_{}.png", game_id, ts));
-    std::fs::write(&path, bytes)
-        .map_err(|e| crate::i18n::ft("Could not save the icon: {}", &[e.to_string()]))?;
-    Ok(path.to_string_lossy().to_string())
+pub struct IconCandidate {
+    pub name: String,
+    pub bytes: Vec<u8>,
+    pub tex: Option<TextureHandle>,
 }
