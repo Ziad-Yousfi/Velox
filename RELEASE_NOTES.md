@@ -1,8 +1,8 @@
 # Velox 2.2.0 — Release Notes
 
-**Release date:** December 16, 2026
+**Release date:** December 20, 2026
 
-Velox 2.2.0 adds four languages, an update check in the settings, and fixes for the window coming back from the tray, the window position at start and game deletion.
+Velox 2.2.0 adds four languages, an update check in the settings, Internet game icons from SteamGridDB, and fixes for the window coming back from the tray, the window position at start and game deletion.
 
 ---
 
@@ -20,6 +20,13 @@ Velox 2.2.0 adds four languages, an update check in the settings, and fixes for 
 - If you are up to date, Velox shows your current version.
 - If a newer version exists, Velox shows its number and an **Open** button that opens the release page in your browser.
 - The check runs in the background and does not block the window. It runs only when you click the button.
+
+### Game icons from the Internet
+- New **SteamGridDB (square icons)** field in **Settings**. Paste your own SteamGridDB API key to use it. The key is saved in `velox.cfg`.
+- In **Game Settings**, choose an icon from the built-in Roman emblems or search the Internet for the game.
+- Internet results appear in a popup. The popup shows up to 24 square PNG icons in a scrolling grid.
+- Pick an icon, then click **Validate**. Velox downloads it, crops it to a square and resizes it to 300 x 300.
+- Without a SteamGridDB key, Velox falls back to Steam icons.
 
 ---
 
@@ -46,14 +53,14 @@ Velox 2.2.0 adds four languages, an update check in the settings, and fixes for 
 
 | File | Size | Description |
 | --- | --- | --- |
-| `Velox-Setup.exe` | 6.7 MB | Installer (recommended) |
-| `Velox.exe` | 9.5 MB | Portable executable |
+| `Velox-Setup.exe` | 10.0 MB | Installer (recommended) |
+| `Velox.exe` | 12.8 MB | Portable executable |
 
 SHA-256:
 
 ```
-fdab9cebd0dcf27721057fc2105e86cd1a05e923bedf21feb7a809a595169b8f  Velox-Setup.exe
-ca8b19393c383638fcecf53c20cf90606202d4f85e27bd772c43b2b02ee35389  Velox.exe
+c6f7fa1b2d6d59d807054cd64dc661b971f566c735d6eb51f9461ce402d7a4a5  Velox-Setup.exe
+c01c55d429c4c370f203566f34340116f19bff12898a191459488cfda94a7de4  Velox.exe
 ```
 
 ---
@@ -79,6 +86,7 @@ ca8b19393c383638fcecf53c20cf90606202d4f85e27bd772c43b2b02ee35389  Velox.exe
 - The interface is left to right in all languages, including Arabic. Arabic letters are correct but buttons and headings are not mirrored.
 - The update check reads the latest GitHub release. It does not download or install the update for you.
 - AI launcher search needs your own API key and a compatible service.
+- SteamGridDB icon search needs a free SteamGridDB API key and an Internet connection.
 
 ---
 

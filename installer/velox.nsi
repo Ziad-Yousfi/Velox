@@ -1,4 +1,4 @@
-; Velox 2.0.0 installer (NSIS)
+; Velox 2.2.0 installer (NSIS)
 Unicode true
 
 !include "MUI2.nsh"
@@ -10,11 +10,11 @@ InstallDirRegKey HKCU "Software\Velox" "InstallDir"
 RequestExecutionLevel user
 ShowInstDetails show
 
-VIProductVersion "2.0.0.0"
+VIProductVersion "2.2.0.0"
 VIAddVersionKey "ProductName" "Velox"
 VIAddVersionKey "FileDescription" "Velox Gaming Launcher installer"
-VIAddVersionKey "FileVersion" "2.0.0.0"
-VIAddVersionKey "ProductVersion" "2.0.0"
+VIAddVersionKey "FileVersion" "2.2.0.0"
+VIAddVersionKey "ProductVersion" "2.2.0"
 VIAddVersionKey "CompanyName" "Velox"
 VIAddVersionKey "LegalCopyright" "MIT License"
 
@@ -48,7 +48,7 @@ Section "Velox" SecMain
 
     WriteRegStr HKCU "Software\Velox" "InstallDir" "$INSTDIR"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Velox" "DisplayName" "Velox"
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Velox" "DisplayVersion" "2.0.0"
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Velox" "DisplayVersion" "2.2.0"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Velox" "Publisher" "Velox"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Velox" "DisplayIcon" "$INSTDIR\Velox.exe"
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Velox" "InstallLocation" "$INSTDIR"
