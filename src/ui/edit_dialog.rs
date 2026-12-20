@@ -99,8 +99,12 @@ impl VeloxApp {
             if c.tex.is_none() && !c.bytes.is_empty() {
                 let img = image::load_from_memory(&c.bytes).ok();
                 if let Some(img) = img {
-                    let rgba = img.to_rgba8();
-                    let ci = egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
+                    let (w, h) = (img.width(), img.height());
+                    let side = w.min(h);
+                    let x = (w - side) / 2;
+                    let y = (h - side) / 2;
+                    let thumb = img.crop_imm(x, y, side, side).resize_exact(72, 72, image::imageops::FilterType::Triangle).to_rgba8();
+                    let ci = egui::ColorImage::from_rgba_unmultiplied([72, 72], thumb.as_raw());
                     c.tex = Some(ctx.load_texture("icon-cand", ci, egui::TextureOptions::LINEAR));
                 }
             }
@@ -279,22 +283,38 @@ impl VeloxApp {
                                 painter.image(tex.id(), img_rect, Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)), Color32::WHITE);
                             }
                             if resp.clicked() && !dlg.icon_pending {
-                                let dir = self.db_dir.join("game_icons");
-                                let _ = std::fs::create_dir_all(&dir);
-                                let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-                                let path = dir.join(format!("game_{}_{}_{}.png", dlg.game_id, ts, i));
-                                if std::fs::write(&path, &cand.bytes).is_ok() {
-                                    dlg.cover_path = Some(path.to_string_lossy().to_string());
-                                    preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
-                                    dlg.icon_selected = Some(i);
-                                    dlg.icon_status = t("Icon downloaded.").to_string();
-                                } else {
-                                    dlg.icon_status = t("Could not save the icon: {}").replace("{}", "");
-                                }
+                                dlg.icon_selected = Some(i);
                             }
                             let _ = cand.name.as_str();
                         }
                     });
+                }
+
+                if dlg.icon_selected.is_some() {
+                    ui.add_space(4.0);
+                    if button(ui, 120.0, 30.0, t("Validate"), Btn::Primary, &th).clicked() && !dlg.icon_pending {
+                        if let Some(i) = dlg.icon_selected {
+                            if i < dlg.icon_candidates.len() {
+                                let bytes = dlg.icon_candidates[i].bytes.clone();
+                                let dir = self.db_dir.join("game_icons");
+                                let _ = std::fs::create_dir_all(&dir);
+                                let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                                let path = dir.join(format!("game_{}_{}_{}.png", dlg.game_id, ts, i));
+                                match save_square_icon(&bytes, &path) {
+                                    Ok(()) => {
+                                        dlg.cover_path = Some(path.to_string_lossy().to_string());
+                                        preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
+                                        dlg.icon_status = t("Icon downloaded.").to_string();
+                                        dlg.icon_candidates.clear();
+                                        dlg.icon_selected = None;
+                                    }
+                                    Err(e) => {
+                                        dlg.icon_status = e;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 ui.add_space(4.0);
@@ -456,6 +476,25 @@ fn fetch_icon_candidates(name: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
         return Err(crate::i18n::t("No icon found for this game.").to_string());
     }
     Ok(out)
+}
+
+fn save_square_icon(bytes: &[u8], path: &std::path::Path) -> Result<(), String> {
+    let img = image::load_from_memory(bytes).map_err(|_| crate::i18n::t("Invalid image.").to_string())?;
+    let (w, h) = (img.width(), img.height());
+    if w == 0 || h == 0 {
+        return Err(crate::i18n::t("Invalid image.").to_string());
+    }
+    let side = w.min(h);
+    let x = (w - side) / 2;
+    let y = (h - side) / 2;
+    let resized = img
+        .crop_imm(x, y, side, side)
+        .resize_exact(300, 300, image::imageops::FilterType::Triangle)
+        .to_rgba8();
+    let imgbuf = image::RgbaImage::from_raw(300, 300, resized.into_raw())
+        .ok_or_else(|| crate::i18n::t("Invalid image.").to_string())?;
+    imgbuf.save(path).map_err(|e| crate::i18n::ft("Could not save the icon: {}", &[e.to_string()]))?;
+    Ok(())
 }
 
 pub struct IconCandidate {
