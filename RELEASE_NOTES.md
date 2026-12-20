@@ -1,8 +1,8 @@
-# Velox 2.2.0 — Release Notes
+# Velox 2.3.0 — Release Notes
 
 **Release date:** December 20, 2026
 
-Velox 2.2.0 adds four languages, an update check in the settings, Internet game icons from SteamGridDB, and fixes for the window coming back from the tray, the window position at start and game deletion.
+Velox 2.3.0 adds in-app update installation on all platforms (Windows, Linux, Flatpak, macOS) and a Flatpak package. It keeps the features of 2.2.0: four languages, update check in settings, Internet game icons from SteamGridDB.
 
 ---
 
