@@ -76,14 +76,17 @@ impl VeloxApp {
         if let Some(rx) = rx_opt {
             match rx.try_recv() {
                 Ok(Ok(list)) => {
-                    dlg.icon_candidates = list.into_iter().map(|(name, bytes)| IconCandidate { name, bytes, tex: None }).collect();
+                    dlg.icon_candidates = list.into_iter().map(|(name, bytes, url)| IconCandidate { name, bytes, url, tex: None }).collect();
                     dlg.icon_status = t("Choose an icon.").to_string();
                     dlg.icon_pending = false;
+                    dlg.icon_selected = None;
+                    dlg.show_icon_picker = !dlg.icon_candidates.is_empty();
                 }
                 Ok(Err(e)) => {
                     dlg.icon_status = e;
                     dlg.icon_pending = false;
                     dlg.use_real_icon = false;
+                    dlg.show_icon_picker = false;
                     dlg.icon_candidates.clear();
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
@@ -115,8 +118,10 @@ impl VeloxApp {
             .collect();
         let mut clear_close = false;
         let mut save = false;
+        let mut window_closed = false;
 
-        let window_closed = modal_shell(
+        if !dlg.show_icon_picker {
+        window_closed = modal_shell(
             ctx,
             "edit-dialog",
             t("GAME SETTINGS"),
@@ -223,6 +228,7 @@ impl VeloxApp {
                     if resp.clicked() {
                         if on {
                             dlg.use_real_icon = true;
+                            dlg.show_icon_picker = false;
                             dlg.icon_candidates.clear();
                             dlg.icon_status.clear();
                             if !dlg.icon_pending {
@@ -238,6 +244,7 @@ impl VeloxApp {
                             }
                         } else {
                             dlg.use_real_icon = false;
+                            dlg.show_icon_picker = false;
                             dlg.cover_path = None;
                             preview = None;
                             dlg.icon_status.clear();
@@ -263,58 +270,10 @@ impl VeloxApp {
                     );
                 }
 
-                if dlg.use_real_icon && !dlg.icon_candidates.is_empty() {
+                if dlg.use_real_icon && !dlg.icon_candidates.is_empty() && !dlg.show_icon_picker {
                     ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        for (i, cand) in dlg.icon_candidates.iter().enumerate() {
-                            let selected = dlg.icon_selected == Some(i);
-                            let (rect, resp) = ui.allocate_exact_size(Vec2::splat(72.0), Sense::click());
-                            let painter = ui.painter();
-                            painter.rect_filled(rect, cr(6), th.raised);
-                            let border = if selected { th.accent } else { th.border };
-                            painter.rect_stroke(rect, cr(6), Stroke::new(if selected { 2.0 } else { 1.0 }, border), StrokeKind::Inside);
-                            if let Some(tex) = &cand.tex {
-                                let max_side = rect.width().min(rect.height()) * 0.86;
-                                let (iw, ih) = (tex.size()[0].max(1) as f32, tex.size()[1].max(1) as f32);
-                                let scale = max_side / iw.max(ih);
-                                let w = (iw * scale).max(1.0);
-                                let h = (ih * scale).max(1.0);
-                                let img_rect = Rect::from_center_size(rect.center(), Vec2::new(w, h));
-                                painter.image(tex.id(), img_rect, Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)), Color32::WHITE);
-                            }
-                            if resp.clicked() && !dlg.icon_pending {
-                                dlg.icon_selected = Some(i);
-                            }
-                            let _ = cand.name.as_str();
-                        }
-                    });
-                }
-
-                if dlg.icon_selected.is_some() {
-                    ui.add_space(4.0);
-                    if button(ui, 120.0, 30.0, t("Validate"), Btn::Primary, &th).clicked() && !dlg.icon_pending {
-                        if let Some(i) = dlg.icon_selected {
-                            if i < dlg.icon_candidates.len() {
-                                let bytes = dlg.icon_candidates[i].bytes.clone();
-                                let dir = self.db_dir.join("game_icons");
-                                let _ = std::fs::create_dir_all(&dir);
-                                let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-                                let path = dir.join(format!("game_{}_{}_{}.png", dlg.game_id, ts, i));
-                                match save_square_icon(&bytes, &path) {
-                                    Ok(()) => {
-                                        dlg.cover_path = Some(path.to_string_lossy().to_string());
-                                        preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
-                                        dlg.icon_status = t("Icon downloaded.").to_string();
-                                        dlg.icon_candidates.clear();
-                                        dlg.icon_selected = None;
-                                    }
-                                    Err(e) => {
-                                        dlg.icon_status = e;
-                                    }
-                                }
-                            }
-                        }
+                    if button(ui, 190.0, 30.0, t("Show icon choices"), Btn::Outline, &th).clicked() {
+                        dlg.show_icon_picker = true;
                     }
                 }
 
@@ -412,6 +371,94 @@ impl VeloxApp {
                 });
             },
         );
+        }
+
+        if dlg.show_icon_picker && !dlg.icon_candidates.is_empty() {
+            let mut picker_close = false;
+            let mut picker_validate = false;
+            let picker_closed = modal_shell(
+                ctx,
+                "icon-picker",
+                t("CHOOSE AN ICON"),
+                None,
+                Vec2::new(560.0, 560.0),
+                &th,
+                |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt("icon-picker-scroll")
+                        .max_height(420.0)
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(10.0, 10.0);
+                            ui.horizontal_wrapped(|ui| {
+                                for (i, cand) in dlg.icon_candidates.iter().enumerate() {
+                                    let selected = dlg.icon_selected == Some(i);
+                                    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(76.0), Sense::click());
+                                    let painter = ui.painter();
+                                    painter.rect_filled(rect, cr(6), th.raised);
+                                    let border = if selected { th.accent } else { th.border };
+                                    painter.rect_stroke(rect, cr(6), Stroke::new(if selected { 2.0 } else { 1.0 }, border), StrokeKind::Inside);
+                                    if let Some(tex) = &cand.tex {
+                                        let img_rect = rect.shrink(5.0);
+                                        painter.image(tex.id(), img_rect, Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)), Color32::WHITE);
+                                    }
+                                    if resp.clicked() {
+                                        dlg.icon_selected = Some(i);
+                                    }
+                                }
+                            });
+                        });
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if button(ui, 100.0, 36.0, t("Cancel"), Btn::Outline, &th).clicked() {
+                            picker_close = true;
+                        }
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let kind = if dlg.icon_selected.is_some() { Btn::Primary } else { Btn::Outline };
+                            if button(ui, 140.0, 36.0, t("Validate"), kind, &th).clicked() && dlg.icon_selected.is_some() {
+                                picker_validate = true;
+                            }
+                        });
+                    });
+                },
+            );
+            if picker_validate {
+                if let Some(i) = dlg.icon_selected {
+                    if i < dlg.icon_candidates.len() {
+                        let cand = &dlg.icon_candidates[i];
+                        let mut bytes = cand.bytes.clone();
+                        if !cand.url.is_empty() {
+                            if let Ok(full) = crate::ai::http_get_bytes(&cand.url) {
+                                if !full.is_empty() {
+                                    bytes = full;
+                                }
+                            }
+                        }
+                        let dir = self.db_dir.join("game_icons");
+                        let _ = std::fs::create_dir_all(&dir);
+                        let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                        let path = dir.join(format!("game_{}_{}_{}.png", dlg.game_id, ts, i));
+                        match save_square_icon(&bytes, &path) {
+                            Ok(()) => {
+                                dlg.cover_path = Some(path.to_string_lossy().to_string());
+                                preview = self.cover_cache.texture(ctx, dlg.game_id, dlg.cover_path.as_deref());
+                                dlg.icon_status = t("Icon downloaded.").to_string();
+                                dlg.icon_candidates.clear();
+                                dlg.icon_selected = None;
+                                dlg.show_icon_picker = false;
+                            }
+                            Err(e) => {
+                                dlg.icon_status = e;
+                                dlg.show_icon_picker = false;
+                            }
+                        }
+                    }
+                }
+            }
+            if picker_closed || picker_close {
+                dlg.show_icon_picker = false;
+            }
+        }
 
         if save {
             let _ = self.db.update_game(
@@ -447,7 +494,7 @@ fn url_encode(s: &str) -> String {
     out
 }
 
-fn fetch_icon_candidates(name: &str, api_key: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+fn fetch_icon_candidates(name: &str, api_key: &str) -> Result<Vec<(String, Vec<u8>, String)>, String> {
     let term = if name.trim().is_empty() { "game" } else { name.trim() };
     if !api_key.trim().is_empty() {
         // SteamGridDB: square icons.
@@ -477,7 +524,7 @@ fn fetch_icon_candidates(name: &str, api_key: &str) -> Result<Vec<(String, Vec<u
         let icons = iv.get("data").and_then(|d| d.as_array()).cloned().unwrap_or_default();
         let mut out = Vec::new();
         for icon in icons.into_iter() {
-            if out.len() >= 4 {
+            if out.len() >= 24 {
                 break;
             }
             // Use square PNG icons only: skip ICO files and non-square images.
@@ -494,9 +541,11 @@ fn fetch_icon_candidates(name: &str, api_key: &str) -> Result<Vec<(String, Vec<u
             if w > 0 && h > 0 && w != h {
                 continue;
             }
-            if let Ok(bytes) = crate::ai::http_get_bytes(img_url) {
+            // Download the small thumbnail for the picker; keep the full URL for validation.
+            let thumb_url = icon.get("thumb").and_then(|u| u.as_str()).unwrap_or(img_url);
+            if let Ok(bytes) = crate::ai::http_get_bytes(thumb_url) {
                 if !bytes.is_empty() {
-                    out.push((game_name.clone(), bytes));
+                    out.push((game_name.clone(), bytes, img_url.to_string()));
                 }
             }
         }
@@ -526,7 +575,7 @@ fn fetch_icon_candidates(name: &str, api_key: &str) -> Result<Vec<(String, Vec<u
         let name = item.get("name").and_then(|n| n.as_str()).unwrap_or("Game").to_string();
         if let Ok(bytes) = crate::ai::http_get_bytes(img_url) {
             if !bytes.is_empty() {
-                out.push((name, bytes));
+                out.push((name, bytes, img_url.to_string()));
             }
         }
     }
@@ -558,5 +607,6 @@ fn save_square_icon(bytes: &[u8], path: &std::path::Path) -> Result<(), String> 
 pub struct IconCandidate {
     pub name: String,
     pub bytes: Vec<u8>,
+    pub url: String,
     pub tex: Option<TextureHandle>,
 }
