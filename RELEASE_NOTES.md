@@ -53,14 +53,20 @@ Velox 2.2.0 adds four languages, an update check in the settings, Internet game 
 
 | File | Size | Description |
 | --- | --- | --- |
-| `Velox-Setup.exe` | 10.0 MB | Installer (recommended) |
-| `Velox.exe` | 12.8 MB | Portable executable |
+| `Velox-Setup.exe` | 10.0 MB | Windows installer (recommended) |
+| `Velox.exe` | 12.7 MB | Windows portable executable |
+| `Velox-linux-x86_64.tar.gz` | 10.6 MB | Linux (64-bit): `Velox` and `README.md` |
+| `Velox-macOS.zip` | 21.2 MB | macOS `Velox.app` (Intel and Apple Silicon) |
+
+All files are built by the **Build downloads** GitHub Actions workflow, run by hand.
 
 SHA-256:
 
 ```
-c6f7fa1b2d6d59d807054cd64dc661b971f566c735d6eb51f9461ce402d7a4a5  Velox-Setup.exe
-c01c55d429c4c370f203566f34340116f19bff12898a191459488cfda94a7de4  Velox.exe
+9932f087f97acd487db13b560a9569574316a8e7ff889404027543e18bd2e6d8  Velox-Setup.exe
+153b5b9ed06e7ed3192de1ae78c0d996e92f209384155f0ec701806e57138f00  Velox.exe
+0ef73a51dc0d854d03eedc4f0278e9abde0413c79edaf6c406b1eee54a585f67  Velox-linux-x86_64.tar.gz
+e5d4da865e3bbe91803e4fba64d63a20b9ec94854208d73c452a09eeaca97bf8  Velox-macOS.zip
 ```
 
 ---
@@ -87,6 +93,8 @@ c01c55d429c4c370f203566f34340116f19bff12898a191459488cfda94a7de4  Velox.exe
 - The update check reads the latest GitHub release. It does not download or install the update for you.
 - AI launcher search needs your own API key and a compatible service.
 - SteamGridDB icon search needs a free SteamGridDB API key and an Internet connection.
+- The Linux build has no tray icon. Closing the window quits Velox on Linux.
+- The macOS app is signed locally (ad-hoc). On first start, right-click the app and choose **Open**.
 
 ---
 
