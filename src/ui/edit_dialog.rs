@@ -4,6 +4,7 @@ use crate::app::VeloxApp;
 use crate::i18n::{ft, t};
 use crate::emblems::{EmblemTex, EMBLEM_COUNT};
 use crate::models::initials;
+use crate::scan::ExeFilter;
 use crate::theme::*;
 use crate::ui::widgets::*;
 
@@ -164,7 +165,7 @@ impl VeloxApp {
                             .map(|p| p.to_path_buf());
                         let mut dialog = rfd::FileDialog::new()
                             .set_title(t("Select the game executable"))
-                            .add_filter(t("Executables"), &["exe", "lnk", "bat", "cmd"]);
+                            .with_exe_filter();
                         if let Some(dir) = start {
                             if dir.exists() {
                                 dialog = dialog.set_directory(dir);

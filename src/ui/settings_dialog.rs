@@ -100,7 +100,11 @@ impl VeloxApp {
                 });
 
                 ui.add_space(4.0);
-                // Toggle row
+                // Toggle row (only on platforms with a system tray icon)
+                #[cfg(not(any(windows, target_os = "macos")))]
+                let _ = &mut minimize;
+                #[cfg(any(windows, target_os = "macos"))]
+                {
                 let (row, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 54.0), Sense::hover());
                 {
                     let p = ui.painter();
@@ -123,6 +127,7 @@ impl VeloxApp {
                 let toggle_rect = Rect::from_min_size(Pos2::new(row.right() - 14.0 - 44.0, row.center().y - 12.0), Vec2::new(44.0, 24.0));
                 let mut toggle_ui = ui.new_child(egui::UiBuilder::new().max_rect(toggle_rect));
                 toggle(&mut toggle_ui, &mut minimize, &th);
+                }
 
                 ui.add_space(4.0);
                 section_title(ui, t("AI assistant — launcher search (API key)"), &th);

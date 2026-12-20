@@ -107,7 +107,7 @@ pub fn draw_title_bar(app: &mut VeloxApp, ui: &mut Ui, ctx: &Context) {
         ctx.send_viewport_cmd(ViewportCommand::Maximized(!maxed));
     }
     if close {
-        if app.minimize_to_tray {
+        if app.minimize_to_tray && app.has_tray() {
             ctx.send_viewport_cmd(ViewportCommand::Visible(false));
         } else {
             ctx.send_viewport_cmd(ViewportCommand::Close);

@@ -156,16 +156,9 @@ fn spawn_process(exe: &str, dir: Option<&Path>) -> Result<u32, LaunchError> {
 
 #[cfg(not(windows))]
 fn spawn_process(exe: &str, dir: Option<&Path>) -> Result<u32, LaunchError> {
-    use std::os::unix::process::CommandExt;
     let mut cmd = Command::new(exe);
     if let Some(d) = dir {
         cmd.current_dir(d);
-    }
-    unsafe {
-        cmd.pre_exec(|| {
-            libc_setsid();
-            Ok(())
-        });
     }
     match cmd.spawn() {
         Ok(child) => Ok(child.id()),
@@ -175,9 +168,6 @@ fn spawn_process(exe: &str, dir: Option<&Path>) -> Result<u32, LaunchError> {
         }),
     }
 }
-
-#[cfg(not(windows))]
-fn libc_setsid() {}
 
 #[cfg(windows)]
 fn is_process_running(pid: u32) -> bool {
@@ -197,9 +187,18 @@ fn is_process_running(pid: u32) -> bool {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn is_process_running(pid: u32) -> bool {
     Path::new(&format!("/proc/{pid}")).exists()
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn is_process_running(pid: u32) -> bool {
+    Command::new("ps")
+        .args(["-p", &pid.to_string()])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
 }
 
 #[cfg(windows)]
@@ -231,9 +230,25 @@ fn find_child_pids(parent_pid: u32) -> Vec<u32> {
     children
 }
 
-#[cfg(not(windows))]
-fn find_child_pids(_parent_pid: u32) -> Vec<u32> {
-    Vec::new()
+#[cfg(target_os = "linux")]
+fn find_child_pids(parent_pid: u32) -> Vec<u32> {
+    std::fs::read_to_string(format!("/proc/{parent_pid}/task/{parent_pid}/children"))
+        .map(|s| s.split_whitespace().filter_map(|p| p.parse().ok()).collect())
+        .unwrap_or_default()
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn find_child_pids(parent_pid: u32) -> Vec<u32> {
+    Command::new("pgrep")
+        .args(["-P", &parent_pid.to_string()])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .split_whitespace()
+                .filter_map(|p| p.parse().ok())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(windows)]

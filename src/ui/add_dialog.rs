@@ -5,6 +5,7 @@ use egui::{Align, Align2, Color32, Context, Id, Layout, Pos2, Rect, Sense, Strok
 use crate::app::{AddDialogState, DetectedGame, VeloxApp};
 use crate::i18n::{ft, t};
 use crate::models::truncate_chars;
+use crate::scan::ExeFilter;
 use crate::theme::*;
 use crate::ui::widgets::*;
 
@@ -346,7 +347,7 @@ fn manual_tab(
         if button(ui, bw, 36.0, t("Browse…"), Btn::Outline, th).clicked() {
             if let Some(path) = rfd::FileDialog::new()
                 .set_title(t("Select the game executable"))
-                .add_filter(t("Executables"), &["exe", "lnk", "bat", "cmd"])
+                .with_exe_filter()
                 .pick_file()
             {
                 if dlg.manual_name.trim().is_empty() {

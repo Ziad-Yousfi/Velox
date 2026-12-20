@@ -11,7 +11,6 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 chrono = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "webp"] }
 rfd = "0.15"
-tray-icon = "0.19"
 serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
@@ -25,6 +24,14 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_WindowsAndMessaging",
     "Win32_Graphics_Gdi",
 ] }
+
+# The tray icon exists on Windows and macOS. Linux builds have no tray icon.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = "0.19"
+
+# eframe needs an explicit windowing backend on Linux when default features are off.
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
 
 [profile.release]
 opt-level = "s"

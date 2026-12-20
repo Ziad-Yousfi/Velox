@@ -9,7 +9,9 @@ use egui::{
     Align, Align2, Color32, Context, Id, Layout, Pos2, Rect, Sense, Stroke, StrokeKind, TextureHandle, Ui, UiBuilder, Vec2,
     ViewportCommand,
 };
+#[cfg(any(windows, target_os = "macos"))]
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+#[cfg(any(windows, target_os = "macos"))]
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 use crate::covers::CoverCache;
@@ -192,6 +194,7 @@ pub struct VeloxApp {
     pub tracker: Tracker,
     pub active_sessions: HashMap<i64, i64>,
     pub running: HashSet<i64>,
+    #[cfg(any(windows, target_os = "macos"))]
     pub tray: Option<TrayIcon>,
     pub show_flag: Arc<AtomicBool>,
     pub quitting: bool,
@@ -271,6 +274,7 @@ fn load_settings(dir: &Path) -> (usize, bool, crate::ai::AiConfig, Lang, String)
     (theme_idx, minimize, ai, lang, sgdb_key)
 }
 
+#[cfg(any(windows, target_os = "macos"))]
 fn build_tray() -> Option<TrayIcon> {
     let img = image::load_from_memory(crate::ICON_PNG).ok()?.to_rgba8();
     let (w, h) = img.dimensions();
@@ -317,6 +321,7 @@ impl VeloxApp {
 
         let games = db.get_all_games().unwrap_or_default();
         let tracker = Tracker::new();
+        #[cfg(any(windows, target_os = "macos"))]
         let tray = build_tray();
 
         let mut app = Self {
@@ -332,6 +337,7 @@ impl VeloxApp {
             tracker,
             active_sessions: HashMap::new(),
             running: HashSet::new(),
+            #[cfg(any(windows, target_os = "macos"))]
             tray,
             show_flag,
             quitting: false,
@@ -391,10 +397,13 @@ impl VeloxApp {
             i18n::set_lang(lang);
             self.save_settings();
             // Rebuild the tray menu with the new language.
-            if let Some(tray) = self.tray.take() {
-                drop(tray);
+            #[cfg(any(windows, target_os = "macos"))]
+            {
+                if let Some(tray) = self.tray.take() {
+                    drop(tray);
+                }
+                self.tray = build_tray();
             }
-            self.tray = build_tray();
             self.update_status.clear();
             self.update_url = None;
         }
@@ -428,10 +437,23 @@ impl VeloxApp {
     pub fn shutdown(&mut self, ctx: &Context) {
         self.end_all_sessions();
         self.quitting = true;
+        #[cfg(any(windows, target_os = "macos"))]
         if let Some(tray) = self.tray.take() {
             drop(tray);
         }
         ctx.send_viewport_cmd(ViewportCommand::Close);
+    }
+
+    /// True when this platform has a system tray icon.
+    pub fn has_tray(&self) -> bool {
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            self.tray.is_some()
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            false
+        }
     }
 
     pub fn check_for_update(&mut self, ctx: &Context) {
@@ -544,23 +566,28 @@ impl VeloxApp {
     }
 
     fn poll_tray(&mut self, ctx: &Context) {
-        for ev in TrayIconEvent::receiver().try_iter() {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = ev
-            {
-                self.restore_window(ctx);
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            for ev in TrayIconEvent::receiver().try_iter() {
+                if let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = ev
+                {
+                    self.restore_window(ctx);
+                }
+            }
+            for ev in MenuEvent::receiver().try_iter() {
+                match ev.id.0.as_str() {
+                    "open" => self.restore_window(ctx),
+                    "quit" => self.shutdown(ctx),
+                    _ => {}
+                }
             }
         }
-        for ev in MenuEvent::receiver().try_iter() {
-            match ev.id.0.as_str() {
-                "open" => self.restore_window(ctx),
-                "quit" => self.shutdown(ctx),
-                _ => {}
-            }
-        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let _ = ctx;
     }
 
     fn poll_tracker(&mut self) {
@@ -744,7 +771,7 @@ impl eframe::App for VeloxApp {
         }
 
         if ctx.input(|i| i.viewport().close_requested()) {
-            if self.quitting || !self.minimize_to_tray {
+            if self.quitting || !self.minimize_to_tray || !self.has_tray() {
                 self.end_all_sessions();
             } else {
                 ctx.send_viewport_cmd(ViewportCommand::CancelClose);

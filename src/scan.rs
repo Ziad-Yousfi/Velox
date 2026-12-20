@@ -30,6 +30,49 @@ const IGNORE_PATTERNS: &[&str] = &[
     "winstore.app",
 ];
 
+/// True if the file can be launched as a game on this platform.
+/// Windows uses .exe files; macOS and Linux use files with the executable bit.
+pub fn is_launchable(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        let is_exe = path
+            .extension()
+            .map(|x| x.to_string_lossy().eq_ignore_ascii_case("exe"))
+            .unwrap_or(false);
+        return is_exe && is_likely_game_exe(path);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let is_exec = std::fs::metadata(path)
+            .map(|m| m.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false);
+        return is_exec && is_likely_game_exe(path);
+    }
+}
+
+/// Adds the executable filter only on Windows. On macOS and Linux the file
+/// picker shows all files, because game binaries often have no extension.
+pub trait ExeFilter {
+    fn with_exe_filter(self) -> Self;
+}
+
+impl ExeFilter for rfd::FileDialog {
+    fn with_exe_filter(self) -> Self {
+        #[cfg(windows)]
+        {
+            self.add_filter(crate::i18n::t("Executables"), &["exe", "lnk", "bat", "cmd"])
+        }
+        #[cfg(not(windows))]
+        {
+            self
+        }
+    }
+}
+
 pub fn is_likely_game_exe(exe_path: &Path) -> bool {
     let name = exe_path
         .file_stem()
@@ -46,10 +89,7 @@ pub fn find_best_exe(folder: &Path) -> Option<PathBuf> {
     if let Ok(entries) = std::fs::read_dir(folder) {
         for e in entries.flatten() {
             let p = e.path();
-            if p.is_file()
-                && p.extension().map(|x| x.to_string_lossy().eq_ignore_ascii_case("exe")).unwrap_or(false)
-                && is_likely_game_exe(&p)
-            {
+            if is_launchable(&p) {
                 candidates.push(p);
             }
         }
@@ -62,10 +102,7 @@ pub fn find_best_exe(folder: &Path) -> Option<PathBuf> {
                     if let Ok(sub_entries) = std::fs::read_dir(&sub) {
                         for se in sub_entries.flatten() {
                             let p = se.path();
-                            if p.is_file()
-                                && p.extension().map(|x| x.to_string_lossy().eq_ignore_ascii_case("exe")).unwrap_or(false)
-                                && is_likely_game_exe(&p)
-                            {
+                            if is_launchable(&p) {
                                 candidates.push(p);
                             }
                         }

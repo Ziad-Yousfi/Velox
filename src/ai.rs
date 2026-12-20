@@ -40,7 +40,8 @@ pub fn collect_candidates(folder: &Path, limit: usize) -> Vec<PathBuf> {
                     .extension()
                     .map(|x| x.to_string_lossy().to_lowercase())
                     .unwrap_or_default();
-                if matches!(ext.as_str(), "exe" | "lnk" | "bat" | "cmd") && crate::scan::is_likely_game_exe(&p) {
+                let _ = ext;
+                if crate::scan::is_launchable(&p) {
                     out.push(p);
                     if out.len() >= limit {
                         return;
@@ -211,6 +212,7 @@ fn parse_url(url: &str) -> Result<(String, u16, String, bool), String> {
     Ok((host, port, path.to_string(), secure))
 }
 
+#[cfg(windows)]
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
@@ -329,8 +331,34 @@ pub fn http_post_json(url: &str, api_key: &str, body: &str) -> Result<String, St
 }
 
 #[cfg(not(windows))]
-pub fn http_post_json(_url: &str, _api_key: &str, _body: &str) -> Result<String, String> {
-    Err(crate::i18n::t("The AI call only works on Windows.").to_string())
+pub fn http_post_json(url: &str, api_key: &str, body: &str) -> Result<String, String> {
+    let body_file = curl::temp_file("post");
+    std::fs::write(&body_file, body).map_err(|e| e.to_string())?;
+    let args = vec![
+        "-X".to_string(),
+        "POST".to_string(),
+        "-H".to_string(),
+        "Content-Type: application/json".to_string(),
+        "-H".to_string(),
+        "Accept: application/json".to_string(),
+        "-H".to_string(),
+        format!("Authorization: Bearer {}", api_key),
+        "--data-binary".to_string(),
+        format!("@{}", body_file.display()),
+        url.to_string(),
+    ];
+    let res = curl::request(&args);
+    let _ = std::fs::remove_file(&body_file);
+    let (status, data) = res?;
+    let text = String::from_utf8_lossy(&data).to_string();
+    if status != 200 {
+        let short = trim_chars(&text.replace('\n', " "), 240);
+        return Err(crate::i18n::ft(
+            "The AI service rejected the request (HTTP {}). {}",
+            &[status.to_string(), short.to_string()],
+        ));
+    }
+    Ok(text)
 }
 
 /// Minimal HTTPS/HTTP GET using the Windows WinHTTP library. Returns (status, body).
@@ -425,8 +453,18 @@ pub fn http_get(url: &str, headers: &str) -> Result<(u32, String), String> {
 }
 
 #[cfg(not(windows))]
-pub fn http_get(_url: &str, _headers: &str) -> Result<(u32, String), String> {
-    Err(crate::i18n::t("Network request not available on this platform.").to_string())
+pub fn http_get(url: &str, headers: &str) -> Result<(u32, String), String> {
+    let mut args: Vec<String> = Vec::new();
+    for line in headers.lines() {
+        let line = line.trim();
+        if !line.is_empty() {
+            args.push("-H".to_string());
+            args.push(line.to_string());
+        }
+    }
+    args.push(url.to_string());
+    let (status, body) = curl::request(&args)?;
+    Ok((status, String::from_utf8_lossy(&body).to_string()))
 }
 
 /// Opens a URL in the default browser.
@@ -449,8 +487,13 @@ pub fn open_url(url: &str) -> bool {
     }
     #[cfg(not(windows))]
     {
-        let _ = url;
-        false
+        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+        std::process::Command::new(opener)
+            .arg(url)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .is_ok()
     }
 }
 
@@ -552,6 +595,51 @@ pub fn http_get_bytes(url: &str) -> Result<Vec<u8>, String> {
 }
 
 #[cfg(not(windows))]
-pub fn http_get_bytes(_url: &str) -> Result<Vec<u8>, String> {
-    Err(crate::i18n::t("Network request not available on this platform.").to_string())
+pub fn http_get_bytes(url: &str) -> Result<Vec<u8>, String> {
+    let (status, data) = curl::request(&[url.to_string()])?;
+    if status != 200 {
+        return Err(crate::i18n::ft("Server returned HTTP {}.", &[status.to_string()]));
+    }
+    if data.is_empty() {
+        return Err(crate::i18n::t("Empty response.").to_string());
+    }
+    Ok(data)
+}
+
+/// Network calls on macOS and Linux use the system curl command (no extra crate).
+#[cfg(not(windows))]
+mod curl {
+    use std::path::PathBuf;
+    use std::process::Command;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    pub fn temp_file(tag: &str) -> PathBuf {
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!("velox-{}-{}-{}.tmp", tag, std::process::id(), n))
+    }
+
+    /// Runs curl and returns (HTTP status, response bytes).
+    pub fn request(args: &[String]) -> Result<(u32, Vec<u8>), String> {
+        let out = temp_file("body");
+        let mut cmd = Command::new("curl");
+        cmd.args(["-sS", "-L", "--max-time", "60", "-o"]);
+        cmd.arg(&out);
+        cmd.args(["-w", "%{http_code}"]);
+        cmd.args(args);
+        let output = cmd.output().map_err(|_| {
+            crate::i18n::t("Request failed. Check the Internet connection and the API URL.").to_string()
+        })?;
+        let status = String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .parse::<u32>()
+            .unwrap_or(0);
+        let body = std::fs::read(&out).unwrap_or_default();
+        let _ = std::fs::remove_file(&out);
+        if !output.status.success() && status == 0 {
+            return Err(crate::i18n::t("Request failed. Check the Internet connection.").to_string());
+        }
+        Ok((status, body))
+    }
 }
