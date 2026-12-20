@@ -28,9 +28,10 @@ impl VeloxApp {
             "settings-dialog",
             t("SETTINGS"),
             None,
-            Vec2::new(620.0, 644.0),
+            Vec2::new(620.0, 760.0),
             &th,
             |ui| {
+                egui::ScrollArea::vertical().id_salt("settings-scroll").max_height(660.0).auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 5.0;
                 section_title(ui, t("Interface theme"), &th);
                 ui.horizontal(|ui| {
@@ -216,6 +217,7 @@ impl VeloxApp {
                             clear_close = true;
                         }
                     });
+                });
                 });
             },
         );
